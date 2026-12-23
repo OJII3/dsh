@@ -72,7 +72,6 @@ export class ModelDirectoryResolver extends Service {
             childSessionId: sessionId, ...selection,
           })
       },
-      sessionId,
       () => sessions.subagentAddress(sessionId),
       this.catalog,
       binding.session.projections.faceOf('modelSelection'),

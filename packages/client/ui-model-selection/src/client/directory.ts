@@ -10,7 +10,6 @@ import type {
 } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ModelCatalogFailure, ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
-import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { ObservableSnapshot, SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -60,7 +59,6 @@ export class ModelDirectory {
 
   /**
    * @param selectModel - submit a choice through this Session's owning Remote service.
-   * @param sessionId - the owning session.
    * @param address - direct-parent address for a child, absent for an ordinary Session.
    * @param catalog - Host-generation catalog shared by every Session.
    * @param projected - durable model selection projected from Session history.
@@ -69,7 +67,6 @@ export class ModelDirectory {
     private readonly selectModel: (
       selection: ModelSelection,
     ) => Promise<RemoteResult<SessionSelectModelValue>>,
-    private readonly sessionId: SessionId,
     private readonly address: () => SubagentAddress | undefined,
     private readonly catalog: ModelCatalogDirectory,
     private readonly projected: ObservableSnapshot<unknown>,
