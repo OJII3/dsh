@@ -120,7 +120,12 @@ async function stopWeb(running: RunningWeb): Promise<void> {
 }
 
 /** POST one real Remote envelope while controlling the wire Host header. */
-function describeSettings(port: number, host: string, cookie?: string): Promise<HttpResult> {
+function describeSettings(
+  port: number,
+  host: string,
+  cookie?: string,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<HttpResult> {
   const body = JSON.stringify({
     type: 'client-request',
     rpcId: 'web-auth-real-cli',
@@ -138,6 +143,7 @@ function describeSettings(port: number, host: string, cookie?: string): Promise<
         'content-type': 'application/json',
         'content-length': Buffer.byteLength(body),
         ...cookie === undefined ? {} : { cookie },
+        ...headers,
       },
     }, (res) => {
       const chunks: Uint8Array[] = []
@@ -151,8 +157,34 @@ function describeSettings(port: number, host: string, cookie?: string): Promise<
   })
 }
 
+/** GET the application index with browser navigation headers. */
+function openIndex(
+  port: number,
+  host: string,
+  cookie: string,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<HttpResult> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({
+      hostname: '127.0.0.1',
+      port,
+      path: '/',
+      method: 'GET',
+      headers: { host, cookie, ...headers },
+    }, (res) => {
+      const chunks: Uint8Array[] = []
+      res.on('data', (chunk: Buffer) => { chunks.push(chunk) })
+      res.on('end', () => {
+        resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') })
+      })
+    })
+    req.once('error', reject)
+    req.end()
+  })
+}
+
 describe('dsh web authentication through the real CLI', () => {
-  it('rejects a forged loopback Host and preserves the browser cookie across restart', { timeout: 180_000 }, async () => {
+  it('rejects a forged loopback Host, accepts a cross-site top-level navigation, and preserves the browser cookie across restart', { timeout: 180_000 }, async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-web-auth-real-cli-'))
     const dshHome = join(root, '.dsh')
     const port = await freePort()
@@ -176,9 +208,22 @@ describe('dsh web authentication through the real CLI', () => {
       const setCookie = exchange.headers.get('set-cookie')
       if (setCookie === null) throw new Error('real CLI token exchange omitted Set-Cookie')
       expect(setCookie).toContain('HttpOnly')
-      expect(setCookie).toContain('SameSite=Strict')
+      expect(setCookie).toContain('SameSite=Lax')
       expect(setCookie).not.toContain('Secure')
       const cookie = setCookie.split(';', 1)[0]!
+
+      const crossSiteNavigation = {
+        'sec-fetch-site': 'cross-site',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+      }
+      const opened = await openIndex(port, firstUrl.host, cookie, crossSiteNavigation)
+      expect(opened.status).toBe(200)
+      expect(opened.body).toContain('id="root"')
+      expect(await describeSettings(port, firstUrl.host, cookie, crossSiteNavigation)).toEqual({
+        status: 403,
+        body: 'forbidden',
+      })
 
       const authenticated = await describeSettings(port, firstUrl.host, cookie)
       expect(authenticated.status).toBe(200)
