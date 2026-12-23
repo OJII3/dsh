@@ -403,6 +403,12 @@
     - id: ui-settings-models
       name: '@deepseek-ai/dsh-client-ui-settings-models'
 
+    # Provider account sign-in on the Models page: lists the Host's
+    # authorization flows for pi-ai providers and drives one attempt,
+    # including the paste step a browser on another machine needs.
+    - id: ui-settings-models-signin
+      name: '@deepseek-ai/dsh-client-ui-settings-models-signin'
+
     # Plugin management: the sidebar Plugins page installs, enables, disables,
     # and removes the profile's bundles through the `pluginManager` Remote.
     # Without a profile-backed Host it reports itself unavailable.

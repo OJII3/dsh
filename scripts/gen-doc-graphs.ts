@@ -225,6 +225,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Shares profile package operations with the CLI and reports persisted and running state to Web and agent callers.',
   },
   {
+    key: 'modelSignIn',
+    pkg: 'client-ui-settings-models-signin',
+    title: 'Provider sign-in on the Models page',
+    mode: 'service',
+    note: 'Carries one authorization attempt across the wire for the Models page — the flow list, its notices, the pending question, and the paste step a browser on another machine needs — while the authorization seam keeps ownership of the flow and the credential record.',
+  },
+  {
     key: 'connectorAccounts',
     pkg: 'client-ui-connector-account',
     title: 'Connector accounts on the Plugins page',
