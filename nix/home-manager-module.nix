@@ -27,6 +27,23 @@ let
     "--trusted-host"
     host
   ]) service.trustedHosts;
+
+  execStart =
+    if service.secretEnvironment == { } then
+      lib.escapeShellArgs execArgs
+    else
+      toString (
+        pkgs.writeShellScript "dsh-service" ''
+          set -eu
+          ${lib.concatStringsSep "\n" (
+            lib.mapAttrsToList (name: path: ''
+              value="$(<${lib.escapeShellArg (toString path)})"
+              export ${name}="$value"
+            '') service.secretEnvironment
+          )}
+          exec ${lib.escapeShellArgs execArgs}
+        ''
+      );
 in
 {
   options = {
@@ -83,6 +100,24 @@ in
         defaultText = lib.literalExpression "config.home.homeDirectory";
         description = "Working directory of the dsh web service.";
       };
+
+      environment = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = { };
+        example = {
+          NODE_OPTIONS = "--max-old-space-size=4096";
+        };
+        description = "Environment variables passed to the dsh web service.";
+      };
+
+      secretEnvironment = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = { };
+        example = {
+          FIREWORKS_API_KEY = "/run/secrets/fireworks_api_key";
+        };
+        description = "Environment variables whose values are read from the named files when the dsh web service starts. Secret values stay out of the Nix store.";
+      };
     };
   };
 
@@ -100,8 +135,9 @@ in
           WorkingDirectory = service.workingDirectory;
           Environment = [
             "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
-          ];
-          ExecStart = lib.escapeShellArgs execArgs;
+          ]
+          ++ lib.mapAttrsToList (name: value: "${name}=${value}") service.environment;
+          ExecStart = execStart;
           Restart = "on-failure";
           RestartSec = 5;
         };
