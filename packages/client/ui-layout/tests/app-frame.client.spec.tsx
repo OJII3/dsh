@@ -150,20 +150,44 @@ function drag(handle: Element, fromX: number, toX: number): void {
 
 type TouchPoint = { identifier: number; clientX: number; clientY: number }
 
-function touch(target: Element, type: 'touchstart' | 'touchend' | 'touchcancel', points: TouchPoint[]): void {
-  const init = { touches: type === 'touchstart' ? points : [], changedTouches: points }
+function touch(target: Element, type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', points: TouchPoint[]): void {
+  const init = { touches: type === 'touchend' || type === 'touchcancel' ? [] : points, changedTouches: points }
   if (type === 'touchstart') fireEvent.touchStart(target, init)
+  else if (type === 'touchmove') fireEvent.touchMove(target, init)
   else if (type === 'touchend') fireEvent.touchEnd(target, init)
   else fireEvent.touchCancel(target, init)
 }
 
-function swipe(target: Element, fromX: number, toX: number, fromY = 100, toY = fromY): void {
-  const start = { identifier: 7, clientX: fromX, clientY: fromY }
-  const end = { identifier: 7, clientX: toX, clientY: toY }
-  act(() => {
-    touch(target, 'touchstart', [start])
-    touch(target, 'touchend', [end])
-  })
+type SwipePoint = { x: number; y: number; at: number }
+
+/** Dispatch one swipe with controlled timestamps so release velocity is deterministic. */
+function swipePath(target: Element, points: readonly SwipePoint[], end: 'end' | 'cancel' = 'end'): void {
+  const first = points[0]
+  const last = points.at(-1)
+  if (first === undefined || last === undefined) return
+  const now = vi.spyOn(performance, 'now')
+  let time = first.at
+  now.mockImplementation(() => time)
+  try {
+    act(() => {
+      touch(target, 'touchstart', [{ identifier: 7, clientX: first.x, clientY: first.y }])
+      for (const point of points.slice(1)) {
+        time = point.at
+        touch(target, 'touchmove', [{ identifier: 7, clientX: point.x, clientY: point.y }])
+      }
+      time = last.at
+      touch(target, end === 'cancel' ? 'touchcancel' : 'touchend', [{ identifier: 7, clientX: last.x, clientY: last.y }])
+    })
+  } finally {
+    now.mockRestore()
+  }
+}
+
+function swipe(target: Element, fromX: number, toX: number, fromY = 100, toY = fromY, duration = 400): void {
+  swipePath(target, [
+    { x: fromX, y: fromY, at: 0 },
+    { x: toX, y: toY, at: duration },
+  ])
 }
 
 beforeEach(() => {
@@ -844,9 +868,57 @@ describe('sidebar drawer', () => {
   it('opens the collapsed drawer on a right touch swipe across the chat content', () => {
     frameWidth = 390
     const { instance, sidebarOwner, getByTestId } = mountFrame()
-    swipe(getByTestId('main-content'), 30, 140)
+    swipe(getByTestId('main-content'), 30, 200, 100, 100, 1000)
     expect(sidebarOwner().collapsed).toBe(false)
     expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(true)
+  })
+
+  it('follows the finger and restores the closed drawer when the touch is cancelled', () => {
+    frameWidth = 390
+    const { frame, sidebarOwner, getByTestId } = mountFrame()
+    const main = getByTestId('main-content')
+    const sidebar = getByTestId('sidebar-content').parentElement!
+    const mask = frame.querySelector<HTMLElement>('[data-sidebar-mask]')!
+    const now = vi.spyOn(performance, 'now')
+    now.mockReturnValue(0)
+    try {
+      act(() => {
+        touch(main, 'touchstart', [{ identifier: 7, clientX: 30, clientY: 100 }])
+        touch(main, 'touchmove', [{ identifier: 7, clientX: 170, clientY: 100 }])
+      })
+      expect(frame.hasAttribute('data-sidebar-swiping')).toBe(true)
+      expect(frame.hasAttribute('data-sidebar-instant')).toBe(false)
+      expect(sidebar.style.transform).toBe('translateX(-50%)')
+      expect(mask.style.opacity).toBe('0.5')
+      act(() => { touch(main, 'touchcancel', [{ identifier: 7, clientX: 170, clientY: 100 }]) })
+      expect(frame.hasAttribute('data-sidebar-swiping')).toBe(false)
+      expect(sidebar.style.transform).toBe('')
+      expect(mask.style.opacity).toBe('')
+      expect(sidebarOwner().collapsed).toBe(true)
+    } finally {
+      now.mockRestore()
+    }
+  })
+
+  it('opens on a fast right fling even before half travel', () => {
+    frameWidth = 390
+    const { sidebarOwner, getByTestId } = mountFrame()
+    swipe(getByTestId('main-content'), 30, 60, 100, 100, 50)
+    expect(sidebarOwner().collapsed).toBe(false)
+  })
+
+  it('closes on a fast left fling even after dragging past half travel', () => {
+    frameWidth = 390
+    const { frame, sidebarOwner, getByTestId } = mountFrame()
+    const main = getByTestId('main-content')
+    swipePath(main, [
+      { x: 30, y: 100, at: 0 },
+      { x: 200, y: 100, at: 300 },
+      { x: 190, y: 100, at: 320 },
+      { x: 180, y: 100, at: 340 },
+    ])
+    expect(sidebarOwner().collapsed).toBe(true)
+    expect(frame.hasAttribute('data-sidebar-swiping')).toBe(false)
   })
 
   it('expands the collapsed rail on a right touch swipe', () => {
