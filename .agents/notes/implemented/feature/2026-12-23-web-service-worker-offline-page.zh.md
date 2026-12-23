@@ -10,7 +10,7 @@ Web 构建已经提供安装元数据与可直接用于启动器的图标，浏�
 
 ## Decision
 
-`apps/web` 在 `offline.html` 旁生成 `sw.js`。构建会把产物外壳和 public 目录的摘要替换进 worker 的版本占位符，因此每次构建都会启用新的 `dsh-web-shell-*` 缓存，并在激活时删除旧的 shell 缓存。worker 只预缓存 `offline.html`；它缓存注册作用域下 `assets/` 目录中同源 GET 请求的成功 200 响应，而需要认证的 index、API 请求、插件 bundle 以及所有非 GET 请求都留在网络路径。导航请求始终先访问网络，只在网络失败时回退到已缓存的离线页，因此离线启动不会展示过期 index，也不会在没有 Host 时展示会话界面。
+`apps/web` 在 `offline.html` 旁生成 `sw.js`。构建会把产物外壳和 public 目录的摘要替换进 worker 的版本占位符，因此每次构建都会启用新的 `dsh-web-shell-*` 缓存，并在激活时删除旧的 shell 缓存。worker 只预缓存 `offline.html`；它缓存注册作用域下 `assets/` 目录中同源 GET 请求的成功 200 响应，而需要认证的 index、API 请求、插件 bundle 以及所有非 GET 请求都留在网络路径。顶级文档导航请求始终先访问网络，只在网络失败时回退到已缓存的离线页，因此离线启动不会展示过期 index，也不会在没有 Host 时展示会话界面。框架导航留给浏览器，让 Host 的请求信任检查仍能看到其框架目的地。
 
 `apps/web/public/offline.html` 自包含，跟随系统配色，并按浏览器语言为八种已交付语言选择标题、正文和重试标签。它说明 Host 不可达并重试当前导航。worker 从浏览器入口按文档基准以同一目录作为作用域注册，因此部署在路径前缀下时，worker、缓存和离线页都留在该挂载点内。Desktop 的 `app://` 外壳和 Liveshare 查看页跳过注册；注册被拒绝或不受支持时，在线页面仍可正常工作。
 
