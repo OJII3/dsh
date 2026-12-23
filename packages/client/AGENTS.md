@@ -103,7 +103,7 @@ Follow [docs/testing.md](../../docs/testing.md). Component specs use a first-lin
 
 1. **Every GUI code change:** `pnpm run test:gui` (fast inner loop; no browser/server).
 2. **Changes affecting assembled browser or visible UI/conversation output:** also run `DSH_SNAPSHOT=replay pnpm run test:web` (`refresh` only after confirming intentional output changes; `record` with key to re-record).
-3. **Before a PR:** select narrow checks with [dsh-pre-push-checks](../../.agents/skills/dsh-pre-push-checks/SKILL.md).
+3. **Before pushing:** select narrow checks with [dsh-pre-push-checks](../../.agents/skills/dsh-pre-push-checks/SKILL.md).
 
 If `test:gui` is red on untouched code, neither silently fix nor ignore it — report it in your handoff.
 
