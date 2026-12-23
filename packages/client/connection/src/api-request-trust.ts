@@ -131,8 +131,12 @@ export function isTrustedApiRequest(
     && !isTrustedAuthority(hostUrl, trustedHosts, protocol)
     && !isBindAddressAuthority(hostUrl, bindHost)) return false
   // Cross-site fence: modern browsers label the initiator relationship on
-  // every fetch; an explicit cross-site marker is refused regardless of Origin.
-  if (header(request.headers, 'sec-fetch-site') === 'cross-site') return false
+  // every fetch; an explicit cross-site marker is refused unless the request is
+  // a top-level document navigation. External sign-in redirects (for example an
+  // identity-aware proxy) and ordinary links open the app this way; cross-site
+  // subresources, fetches, and state-changing requests stay refused.
+  if (header(request.headers, 'sec-fetch-site') === 'cross-site'
+    && !isCrossSiteDocumentNavigation(request)) return false
   // Origin fence: when a browser attaches an Origin it must be exactly this
   // authority (compared through the same normalization as the Host). Absent
   // Origin is fine — the Host fence above already bound the request. The
@@ -140,6 +144,17 @@ export function isTrustedApiRequest(
   const origin = header(request.headers, 'origin')
   if (origin === undefined) return true
   return isSameAuthorityOrigin(origin, host)
+}
+
+/**
+ * Whether the request is a top-level GET navigation whose response is a document.
+ * @param request - Request method and Fetch Metadata headers.
+ * @returns true only for a browser top-level document navigation.
+ */
+function isCrossSiteDocumentNavigation(request: ConnectionTrustRequest): boolean {
+  if (request.method !== 'GET') return false
+  return header(request.headers, 'sec-fetch-mode') === 'navigate'
+    && header(request.headers, 'sec-fetch-dest') === 'document'
 }
 
 /**
