@@ -148,6 +148,24 @@ function drag(handle: Element, fromX: number, toX: number): void {
   pointer(handle, 'pointerup', toX)
 }
 
+type TouchPoint = { identifier: number; clientX: number; clientY: number }
+
+function touch(target: Element, type: 'touchstart' | 'touchend' | 'touchcancel', points: TouchPoint[]): void {
+  const init = { touches: type === 'touchstart' ? points : [], changedTouches: points }
+  if (type === 'touchstart') fireEvent.touchStart(target, init)
+  else if (type === 'touchend') fireEvent.touchEnd(target, init)
+  else fireEvent.touchCancel(target, init)
+}
+
+function swipe(target: Element, fromX: number, toX: number, fromY = 100, toY = fromY): void {
+  const start = { identifier: 7, clientX: fromX, clientY: fromY }
+  const end = { identifier: 7, clientX: toX, clientY: toY }
+  act(() => {
+    touch(target, 'touchstart', [start])
+    touch(target, 'touchend', [end])
+  })
+}
+
 beforeEach(() => {
   originalTitle = document.title
   frameWidth = 1920
@@ -823,6 +841,86 @@ describe('AppFrame frame measurement lifecycle', () => {
 })
 
 describe('sidebar drawer', () => {
+  it('opens the collapsed drawer on a right touch swipe across the chat content', () => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    swipe(getByTestId('main-content'), 30, 140)
+    expect(sidebarOwner().collapsed).toBe(false)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(true)
+  })
+
+  it('expands the collapsed rail on a right touch swipe', () => {
+    frameWidth = 900
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    expect(sidebarOwner().collapsed).toBe(true)
+    swipe(getByTestId('main-content'), 80, 200)
+    expect(sidebarOwner().collapsed).toBe(false)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(true)
+  })
+
+  it.each([
+    ['vertical swipe', 40, 40, 60, 180],
+    ['left swipe', 180, 40, 100, 100],
+    ['short swipe', 40, 80, 100, 100],
+  ] as const)('does not open the drawer on a %s', (_label, fromX, toX, fromY, toY) => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    swipe(getByTestId('main-content'), fromX, toX, fromY, toY)
+    expect(sidebarOwner().collapsed).toBe(true)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(false)
+  })
+
+  it('ignores a mouse drag', () => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    const main = getByTestId('main-content')
+    act(() => {
+      main.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'mouse', clientX: 40, clientY: 100, bubbles: true }))
+      main.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 180, clientY: 100, bubbles: true }))
+      main.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 180, clientY: 100, bubbles: true }))
+    })
+    expect(sidebarOwner().collapsed).toBe(true)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(false)
+  })
+
+  it('leaves a rightward swipe to a horizontally scrolled element', () => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    const main = getByTestId('main-content')
+    const scroller = document.createElement('div')
+    scroller.style.overflowX = 'auto'
+    Object.defineProperties(scroller, {
+      scrollLeft: { value: 20, configurable: true },
+      scrollWidth: { value: 200, configurable: true },
+      clientWidth: { value: 100, configurable: true },
+    })
+    main.appendChild(scroller)
+    swipe(scroller, 30, 140)
+    expect(sidebarOwner().collapsed).toBe(true)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(false)
+  })
+
+  it('ignores a cancelled or multi-touch swipe', () => {
+    frameWidth = 390
+    const { sidebarOwner, getByTestId } = mountFrame()
+    const main = getByTestId('main-content')
+    const start = { identifier: 1, clientX: 30, clientY: 100 }
+    act(() => {
+      touch(main, 'touchstart', [start])
+      touch(main, 'touchcancel', [start])
+      touch(main, 'touchend', [{ identifier: 1, clientX: 140, clientY: 100 }])
+      touch(main, 'touchstart', [start, { identifier: 2, clientX: 200, clientY: 100 }])
+      touch(main, 'touchend', [{ identifier: 1, clientX: 140, clientY: 100 }])
+    })
+    expect(sidebarOwner().collapsed).toBe(true)
+    cleanup()
+    sidebarOccupied.set(false)
+    const next = mountFrame()
+    swipe(next.getByTestId('main-content'), 30, 200)
+    expect(next.sidebarOwner().collapsed).toBe(true)
+    expect(next.instance.getSnapshot().layoutInfo.narrowExpanded).toBe(false)
+  })
+
   it('cancels an unfinished drawer toggle animation at the rail breakpoint', () => {
     frameWidth = 390
     const { frame, instance } = mountFrame()
