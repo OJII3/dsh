@@ -290,7 +290,6 @@ PY
             changelog = "https://github.com/deepseek-ai/deepseek-harness/releases";
             downloadPage = "https://www.npmjs.com/package/@deepseek-ai/dsh";
             license = lib.licenses.mit;
-            sourceProvenance = [ lib.sourceTypes.fromSource ];
             mainProgram = "dsh";
             platforms = lib.platforms.all;
           };

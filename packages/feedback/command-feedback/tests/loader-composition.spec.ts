@@ -44,6 +44,7 @@ async function agent(ctx: Context): Promise<Agent> {
     get status() { return status },
     send: () => {},
     followup: () => {},
+    wake: () => {},
     steer: () => {},
     inject: () => {},
     cancel() { status = 'idle' },
