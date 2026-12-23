@@ -37,7 +37,7 @@ Authoritative package-group map and release/experimental classification: [packag
 
 Use `nix develop` for development; the flake devShell provides Node.js and pnpm.
 
-Always commit and push changes to `master` before finishing; a local-only commit is incomplete. This repository uses trunk-based development. Confirm CI on `master`.
+Always commit and push changes to fork `master` before finishing; a local-only commit is incomplete. `master` is the fork trunk: follow `upstream/master` by rebase as described in [dsh-pre-push-checks](.agents/skills/dsh-pre-push-checks/SKILL.md), and confirm CI on `master`.
 
 ```sh
 pnpm install            # install workspace deps (Node floor: package.json, docs/development.md)
@@ -59,7 +59,7 @@ If a required `gh`, `pnpm`, build, test, or generator command fails because the 
 
 ### Run relevant checks locally
 
-Before pushing, follow [dsh-pre-push-checks](.agents/skills/dsh-pre-push-checks/SKILL.md) with `origin/master` as the base; report only commands run.
+Before pushing, follow [dsh-pre-push-checks](.agents/skills/dsh-pre-push-checks/SKILL.md) with `origin/master` as the base, or `upstream/master` after an upstream rebase; report only commands run.
 
 - Match evidence to the surface: focused behavior tests, model/user-output snapshots, `doc-sync` for docs, built smokes for published paths, and real-API e2e for providers.
 - Never default to the full suite or repeat a passing check for commit or push. CI owns exhaustive coverage and the platform matrix; rehearse all locally only by explicit request, for CI diagnosis, or for an irreducibly repository-wide change.
@@ -109,7 +109,7 @@ Never commit credentials. Real-API tests and demos read `DEEPSEEK_API_KEY` and o
 - **Design each tool's UI presentation up front.** Host presenters stay pure; Web cards derive from raw events and persisted result metadata ([cookbook](docs/cookbook/adding-a-tool.md)).
 - **Plan unit, e2e, and snapshot coverage** for capability seams, lifecycle paths, and transcript output; include missing snapshot-harness support in the same change.
 - **Both SDKs project the loop.** Agent-loop, session-lifecycle, and `SessionEventMap` changes update the TypeScript and Python SDK expected outputs in the same commit; `pnpm run test` covers neither ([surfaces](docs/testing.md#when-a-snapshot-test-is-required)).
-- **Trunk history:** never rewrite or force-push published `master` history; append new commits with normal pushes.
+- **Trunk history:** `upstream/master` is read-only and never force-pushed. Fork `master` is rewritten only by rebasing onto `upstream/master` and publishing with `--force-with-lease`; ordinary pushes append commits. This fork keeps changes local and drops a fork commit when upstream supplies equivalent behavior.
 - **PR history:** when a change is opened as a PR, split independent changes and fix the introducing PR before propagation. Rebase branches with `rerere.enabled`; merge-forward only on the PR author's explicit request, keeping in-progress checkpoints. Rewrites use `--force-with-lease`, abort on remote movement, never raw `--force`.
 - **Labels:** when a change is opened as a PR, apply one `kind/*` label, all material `area/*` labels, and the native Issue Type ([taxonomy](.agents/notes/implemented/process/2026-08-08-unified-github-label-taxonomy.md)).
 - **PR descriptions:** when a change is opened as a PR, write and update its description with [dsh-pr-description](.agents/skills/dsh-pr-description/SKILL.md).

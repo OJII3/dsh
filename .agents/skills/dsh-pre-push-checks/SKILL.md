@@ -5,7 +5,7 @@ description: Use before pushing on a deepseek-harness checkout, or when claiming
 
 # DSH Pre-Push Checks
 
-Use this skill to run relevant local evidence once before a `deepseek-harness` push. For a direct trunk push, the base is `origin/master`; the sole ordering exception for PR stacks is `gh stack sync`, which may publish a cascading rebase before the rewritten layers can be validated, so validate them immediately afterward and do not merge until the evidence passes. Git hooks are intentionally narrow: pre-commit fixes staged lint, checks staged whitespace, and guards vendored-source metadata; pre-push runs only the incremental repository typecheck. CI owns exhaustive coverage and the platform matrix.
+Use this skill to run relevant local evidence once before a `deepseek-harness` push. For a direct trunk push, the base is `origin/master`, or `upstream/master` after an upstream rebase; the sole ordering exception for PR stacks is `gh stack sync`, which may publish a cascading rebase before the rewritten layers can be validated, so validate them immediately afterward and do not merge until the evidence passes. Git hooks are intentionally narrow: pre-commit fixes staged lint, checks staged whitespace, and guards vendored-source metadata; pre-push runs only the incremental repository typecheck. CI owns exhaustive coverage and the platform matrix.
 
 ## Inspect the outgoing change
 
@@ -16,7 +16,7 @@ git status --short --branch
 git rev-parse --show-toplevel
 ```
 
-2. Verify the base ref: `origin/master` for a direct trunk push, or the live PR base or stack parent for a PR branch. Fetch that ref and inspect the complete scope against it.
+2. Verify the base ref: `origin/master` for a direct trunk push (`upstream/master` after an upstream rebase), or the live PR base or stack parent for a PR branch. Fetch that ref and inspect the complete scope against it.
 
 ```sh
 pnpm --silent run change-scope --base <verified-base-ref>
@@ -79,9 +79,28 @@ pnpm exec vitest related packages/<group>/<package>/src/<changed>.ts \
 
 Run the complete local approximation only when the user explicitly requests it, while diagnosing a CI failure, or when the change spans the repository so broadly that no narrower set is credible. Use the current workflow and package scripts as the inventory; do not recreate the removed `check:pre-push` aggregate.
 
+## Upstream sync
+
+`upstream/master` is the read-only upstream trunk; this fork's `master` is its integration branch. Sync by rebasing fork commits onto `upstream/master`; never merge `upstream/master` or `origin/master` into `master`.
+
+```sh
+git fetch upstream --prune
+git fetch origin
+git switch master
+git status --short --branch
+git log --oneline upstream/master..master
+git rebase upstream/master
+# resolve conflicts; refresh derived values such as the Nix pnpm deps hash in their owning fork commit
+git push --force-with-lease=master:<observed-origin-master-oid> origin master
+```
+
+Enable `rerere.enabled` so repeated fork conflicts resolve once. Record `origin/master`'s exact OID before the rebase and pass it to `--force-with-lease`. Other checkouts update with `git fetch origin` and a reset or rebase of their local work, never by merging `origin/master`.
+
+After the rebase, inspect `git log --oneline upstream/master..master` and `git diff --stat upstream/master...master`. Drop a fork commit when upstream supplies equivalent behavior and use the upstream implementation. Fork changes stay local rather than being sent upstream.
+
 ## Protect history-rewriting pushes
 
-Never rewrite or force-push published `master` history; use normal pushes. Rebase is the default refresh for standalone and stacked PR branches, including after review; the root [AGENTS.md](../../../AGENTS.md) owns that choice and its rerere setting. Before a standalone history rewrite, fetch the current remote branch and record its exact OID; publish with `--force-with-lease=<branch>:<observed-oid>` so a concurrent update aborts the push. `gh stack push` and `gh stack sync` supply lease protection for their managed branches. Raw `--force` is never allowed.
+Never rewrite or force-push published `upstream/master` history; ordinary fork `master` pushes append commits. Fork `master` is rewritten only by the upstream sync procedure with a recorded lease. Rebase is the default refresh for standalone and stacked PR branches, including after review; the root [AGENTS.md](../../../AGENTS.md) owns that choice and its rerere setting. Before a standalone history rewrite, fetch the current remote branch and record its exact OID; publish with `--force-with-lease=<branch>:<observed-oid>` so a concurrent update aborts the push. `gh stack push` and `gh stack sync` supply lease protection for their managed branches. Raw `--force` is never allowed.
 
 After any rewritten push, fetch the live heads again and re-audit unresolved review threads, approvals, mergeability, and checks. Commit hashes and inline-comment anchors from before the rewrite are not current evidence.
 
@@ -113,7 +132,7 @@ If a failure looks environment-specific, prove it:
 
 1. Run the selected relevant checks once.
 2. Commit normally and inspect any files changed by the pre-commit fixer before continuing.
-3. Push normally so the incremental typecheck hook runs.
+3. Push normally so the incremental typecheck hook runs; for an upstream rebase use the lease-protected push in [Upstream sync](#upstream-sync).
 4. Verify the remote ref matches local `HEAD`.
 
 ```sh
