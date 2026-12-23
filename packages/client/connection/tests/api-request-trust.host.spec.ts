@@ -104,6 +104,24 @@ describe('isTrustedApiRequest', () => {
     expect(isTrustedApiRequest(request({ host: '127.0.0.1:3080', origin: 'null' }), [])).toBe(false)
   })
 
+  it('accepts a cross-site top-level GET navigation but not cross-site subresources or writes', () => {
+    const navigation = {
+      host: 'harness.internal',
+      'sec-fetch-site': 'cross-site',
+      'sec-fetch-mode': 'navigate',
+      'sec-fetch-dest': 'document',
+    }
+    expect(isTrustedApiRequest({ method: 'GET', headers: navigation }, ['harness.internal'])).toBe(true)
+    expect(isTrustedApiRequest({ method: 'POST', headers: navigation }, ['harness.internal'])).toBe(false)
+    expect(isTrustedApiRequest({ method: 'GET', headers: { ...navigation, 'sec-fetch-mode': 'cors' } }, ['harness.internal'])).toBe(false)
+    expect(isTrustedApiRequest({ method: 'GET', headers: { ...navigation, 'sec-fetch-dest': 'iframe' } }, ['harness.internal'])).toBe(false)
+    expect(isTrustedApiRequest({ method: 'GET', headers: { ...navigation, host: 'evil.example' } }, ['harness.internal'])).toBe(false)
+    expect(isTrustedApiRequest({
+      method: 'GET',
+      headers: { ...navigation, origin: 'http://evil.example' },
+    }, ['harness.internal'])).toBe(false)
+  })
+
   it('accepts a same-origin browser request, with or without an Origin header', () => {
     expect(isTrustedApiRequest(request({
       host: 'localhost:3080',
