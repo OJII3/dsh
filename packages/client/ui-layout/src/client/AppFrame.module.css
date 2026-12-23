@@ -342,6 +342,11 @@
   transition: none;
 }
 
+.frame[data-sidebar-drawer][data-sidebar-swiping] .sidebarCol,
+.frame[data-sidebar-drawer][data-sidebar-swiping] .drawerMask {
+  transition: none;
+}
+
 .drawerMask {
   position: absolute;
   inset: var(--dsh-frame-chrome-top, 0px) 0 0;

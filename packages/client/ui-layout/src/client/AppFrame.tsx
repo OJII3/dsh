@@ -4,7 +4,7 @@
  * @see [Understand the implementation](../../README.md#understand-the-implementation)
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import type {
   HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -43,21 +43,37 @@ function inertProps(inert: boolean): object {
 function CenterColumn(props: {
   children?: ReactNode
   inert: boolean
-  onTouchStart: React.TouchEventHandler<HTMLDivElement>
-  onTouchEnd: React.TouchEventHandler<HTMLDivElement>
-  onTouchCancel: React.TouchEventHandler<HTMLDivElement>
+  columnRef: Ref<HTMLDivElement>
 }) {
   return <div
+    ref={props.columnRef}
     className={css.centerCol}
     {...inertProps(props.inert)}
-    onTouchStart={props.onTouchStart}
-    onTouchEnd={props.onTouchEnd}
-    onTouchCancel={props.onTouchCancel}
   >{props.children}</div>
 }
 
-/** Minimum horizontal touch travel that expands the collapsed sidebar. */
+/** Minimum horizontal touch travel that expands the collapsed rail. */
 const SWIPE_OPEN_DISTANCE = 60
+/** Horizontal travel before a drawer gesture claims the touch from scrolling. */
+const SWIPE_SLOP = 8
+/** Drawer travel fraction that opens on a slow release. */
+const SWIPE_OPEN_FRACTION = 0.5
+/** Release velocity in px/ms that decides the drawer direction regardless of travel. */
+const SWIPE_FLING_VELOCITY = 0.35
+/** Trailing touch history used to measure release velocity. */
+const SWIPE_VELOCITY_WINDOW_MS = 100
+
+/** One touch sample used for release velocity. */
+type SwipeSample = { x: number; at: number }
+
+/** Touch state tracked from one center-column touchstart to its release. */
+type SwipeGesture = {
+  identifier: number
+  startX: number
+  startY: number
+  dragging: boolean
+  samples: SwipeSample[]
+}
 
 /**
  * Whether a rightward touch that begins inside a horizontally scrolled element
@@ -300,25 +316,12 @@ export function AppFrame({
     actions.setRightbar(rightbarBase.current - dx)
   }, [actions])
   const swipeOpen = sidebarOccupied && sidebarCollapsed
-  const swipeStart = useRef<{ identifier: number; x: number; y: number } | null>(null)
-  const onCenterTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    if (!swipeOpen || swipeStart.current !== null || event.touches.length > 1) return
-    const touch = event.changedTouches[0]
-    if (touch === undefined) return
-    if (rightSwipePansScroll(event.target, event.currentTarget)) return
-    swipeStart.current = { identifier: touch.identifier, x: touch.clientX, y: touch.clientY }
-  }, [swipeOpen])
-  const onCenterTouchEnd = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    const start = swipeStart.current
-    if (start === null) return
-    swipeStart.current = null
-    const touch = Array.from(event.changedTouches).find(candidate => candidate.identifier === start.identifier)
-    if (!swipeOpen || touch === undefined) return
-    const dx = touch.clientX - start.x
-    const dy = touch.clientY - start.y
-    if (dx >= SWIPE_OPEN_DISTANCE && dx > Math.abs(dy)) actions.toggleSidebar()
-  }, [actions, swipeOpen])
-  const onCenterTouchCancel = useCallback(() => { swipeStart.current = null }, [])
+  const centerRef = useRef<HTMLDivElement | null>(null)
+  // Drawer progress while the finger is down; null hands the position back to CSS.
+  const [drawerSwipe, setDrawerSwipe] = useState<number | null>(null)
+  const clearInstantSidebarTransition = useCallback(() => {
+    setSidebarTransition(previous => previous.instant ? { ...previous, instant: false } : previous)
+  }, [])
   const productTitle = process.env.DSH_CLIENT_TITLE ?? t('brand.localBuild')
   // The rendered template lets the grid solve the squeeze natively: the centre
   // declares its protected minimum and the right column bids up to the clamped
@@ -331,6 +334,98 @@ export function AppFrame({
   const sidebarWidth = drawer
     ? Math.min(layoutInfo.sidebar || SIDEBAR_DEFAULT, Math.max(0, viewport - 48))
     : cols.sidebar
+  useEffect(() => {
+    const center = centerRef.current
+    if (center === null || !swipeOpen) return
+    let gesture: SwipeGesture | null = null
+    const onTouchStart = (event: TouchEvent) => {
+      if (gesture !== null || event.touches.length > 1) return
+      const touch = event.changedTouches[0]
+      if (touch === undefined) return
+      if (rightSwipePansScroll(event.target, center)) return
+      gesture = {
+        identifier: touch.identifier,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        dragging: false,
+        samples: [{ x: touch.clientX, at: performance.now() }],
+      }
+      if (drawer) clearInstantSidebarTransition()
+    }
+    const onTouchMove = (event: TouchEvent) => {
+      const current = gesture
+      if (current === null || !drawer) return
+      const touch = Array.from(event.changedTouches).find(candidate => candidate.identifier === current.identifier)
+      if (touch === undefined) return
+      const dx = touch.clientX - current.startX
+      const dy = touch.clientY - current.startY
+      if (!current.dragging) {
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_SLOP) {
+          gesture = null
+          return
+        }
+        if (dx < -SWIPE_SLOP && -dx > Math.abs(dy)) {
+          gesture = null
+          return
+        }
+        if (dx <= SWIPE_SLOP || dx <= Math.abs(dy)) return
+        current.dragging = true
+      }
+      event.preventDefault()
+      const now = performance.now()
+      current.samples.push({ x: touch.clientX, at: now })
+      while (current.samples.length > 2 && (current.samples[1]?.at ?? now) < now - SWIPE_VELOCITY_WINDOW_MS) {
+        current.samples.shift()
+      }
+      const width = sidebarWidth
+      if (width <= 0) return
+      setDrawerSwipe(Math.min(1, Math.max(0, dx / width)))
+    }
+    const onTouchEnd = (event: TouchEvent) => {
+      const current = gesture
+      if (current === null) return
+      const touch = Array.from(event.changedTouches).find(candidate => candidate.identifier === current.identifier)
+      if (touch === undefined) return
+      gesture = null
+      const dx = touch.clientX - current.startX
+      const dy = touch.clientY - current.startY
+      if (!drawer) {
+        if (dx >= SWIPE_OPEN_DISTANCE && dx > Math.abs(dy)) actions.toggleSidebar()
+        return
+      }
+      if (!current.dragging) return
+      const width = sidebarWidth
+      const progress = width <= 0 ? 0 : Math.min(1, Math.max(0, dx / width))
+      const now = performance.now()
+      const last = current.samples.at(-1)
+      const previous = current.samples.at(-2)
+      const velocity = last !== undefined && previous !== undefined
+        && now - last.at <= SWIPE_VELOCITY_WINDOW_MS && last.at > previous.at
+        ? (last.x - previous.x) / (last.at - previous.at)
+        : 0
+      const open = velocity >= SWIPE_FLING_VELOCITY
+        || (velocity > -SWIPE_FLING_VELOCITY && progress >= SWIPE_OPEN_FRACTION)
+      if (open) actions.toggleSidebar()
+      setDrawerSwipe(null)
+    }
+    const onTouchCancel = () => {
+      if (gesture === null) return
+      gesture = null
+      setDrawerSwipe(null)
+    }
+    center.addEventListener('touchstart', onTouchStart)
+    center.addEventListener('touchmove', onTouchMove, { passive: false })
+    center.addEventListener('touchend', onTouchEnd)
+    center.addEventListener('touchcancel', onTouchCancel)
+    return () => {
+      if (gesture !== null) setDrawerSwipe(null)
+      gesture = null
+      center.removeEventListener('touchstart', onTouchStart)
+      center.removeEventListener('touchmove', onTouchMove)
+      center.removeEventListener('touchend', onTouchEnd)
+      center.removeEventListener('touchcancel', onTouchCancel)
+    }
+  }, [actions, clearInstantSidebarTransition, drawer, sidebarWidth, swipeOpen])
   const sidebarAnimating = animateTracks && !dragging
   const sidebar = useMemo(() => renderSlot('sidebar', {
     collapsed: sidebarCollapsed,
@@ -361,6 +456,7 @@ export function AppFrame({
       data-sidebar-collapsed={sidebarCollapsed || undefined}
       data-sidebar-drawer={drawer || undefined}
       data-sidebar-instant={drawer && sidebarCollapsed && sidebarTransition.instant || undefined}
+      data-sidebar-swiping={drawerSwipe !== null || undefined}
       data-rightbar-collapsed={cols.rightbar === 0 || undefined}
       data-rightbar-fullscreen={layoutInfo.rightbarFullscreen || undefined}
       data-rightbar-instant={layoutInfo.rightbarInstant || undefined}
@@ -373,18 +469,25 @@ export function AppFrame({
         usePanelInfo={usePanelInfo}
       />
       {drawer && <div className={css.drawerMask} data-sidebar-mask aria-hidden="true"
+        style={drawerSwipe === null ? undefined : { opacity: drawerSwipe }}
         onClick={drawerOpen ? () => { actions.toggleSidebar() } : undefined} />}
       <div className={css.sidebarCol}
-        style={drawer ? { width: sidebarWidth } : undefined}
+        style={drawer
+          ? {
+            width: sidebarWidth,
+            ...(drawerSwipe === null ? {} : {
+              transform: `translateX(${(drawerSwipe - 1) * 100}%)`,
+              visibility: 'visible' as const,
+            }),
+          }
+          : undefined}
         {...inertProps(drawer && sidebarCollapsed)}>
         {sidebar}
       </div>
       <>
         <CenterColumn
           inert={drawerOpen}
-          onTouchStart={onCenterTouchStart}
-          onTouchEnd={onCenterTouchEnd}
-          onTouchCancel={onCenterTouchCancel}
+          columnRef={centerRef}
         >{main}</CenterColumn>
         <RightbarColumn inert={drawerOpen}>
           {renderSlot('rightbar', { width: normal.rightbar, viewportWidth: viewport, canShow: normal.rightbar > 0 })}
