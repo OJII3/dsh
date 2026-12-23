@@ -172,7 +172,7 @@ Remove the build output.
 
 #### KV Cache 影响
 
-请求以确定方式重建。只要 Agent 的对话只增不改，每次审查请求都是下一次请求的精确前缀，压缩请求也在压缩前的前缀末尾仅追加一条 `compaction instruction` 元素，按前缀缓存的路由可以复用此前的审查。压缩、重置工具声明、系统提示词重写、更换审查模型，以及策略、裁决工具或渲染的任何其他变化都会开始新的前缀。每次请求都携带被审 Session 的 `sessionId` 和 `purpose: 'auto-review'`，按 Session 划分缓存或路由的线路会以该 Session 的键发送审查。启用 [DeepSeek Session 日志上传](../../session/session-log-deepseek/README.zh.md#request-field)后，符合条件且未被排除的请求还会携带 Session 日志。Auto 模式不会向主 Agent 的请求添加任何内容。
+请求以确定方式重建。只要 Agent 的对话只增不改，每次审查请求都是下一次请求的精确前缀，压缩请求也在压缩前的前缀末尾仅追加一条 `compaction instruction` 元素，按前缀缓存的路由可以复用此前的审查。压缩、重置工具声明、系统提示词重写、更换审查模型，以及策略、裁决工具或渲染的任何其他变化都会开始新的前缀。每次请求都携带被审 Session 的 `sessionId` 和 `purpose: 'auto-review'`，按 Session 划分缓存或路由的线路会以该 Session 的键发送审查。Auto 模式不会向主 Agent 的请求添加任何内容。
 
 ### 工具结果
 

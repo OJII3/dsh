@@ -935,18 +935,21 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
 #### `session-log-deepseek/delivery-accepted` — log-only
 
 ```ts persistence-catalog
-/** Records that the configured endpoint accepted one delivery through `throughSeq`. */
+/**
+ * Records that the configured endpoint accepted one delivery through `throughSeq`.
+ * @deprecated Retained for logs written before DeepSeek session-log upload was removed.
+ */
 'session-log-deepseek/delivery-accepted': {
   /** Session identity the accepted delivery carried; inherited fork markers retain the parent's id. */
-  sessionId: import('@deepseek-ai/dsh-session/types').SessionId
+  sessionId: SessionId
   /** Accepted Session format generation; absence identifies version 0. */
   sessionFormatVersion?: number
   /** Last canonical event included in the accepted request. */
-  throughSeq: import('@deepseek-ai/dsh-session/types').SessionSeq
+  throughSeq: SessionSeq
 }
 ```
 
-来源：[`packages/session/session-log-deepseek/src/types.ts`](../packages/session/session-log-deepseek/src/types.ts)
+来源：[`packages/core/session/src/retired-events.ts`](../packages/core/session/src/retired-events.ts)
 
 ### `step/*`
 
@@ -8837,7 +8840,7 @@ SHA-256: `7f9365bae9fcb73e1e34061a1acfe0422c1a5fd351848cace9bebbe806f28462`
 
 SHA-256: `8bb8c3751a6ce64b61aba1ec7ae798c00a5803c4d868a0430873216c6569ed52`
 
-来源：[`packages/session/session-log-deepseek/src/types.ts`](../packages/session/session-log-deepseek/src/types.ts)
+来源：[`packages/core/session/src/retired-events.ts`](../packages/core/session/src/retired-events.ts)
 
 | 属性 | 存在性 | 类型 |
 |---|---|---|

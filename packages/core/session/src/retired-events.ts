@@ -37,5 +37,17 @@ declare module '@deepseek-ai/dsh-session/types' {
      * @deprecated Retained for logs written before the workflow tool was removed.
      */
     'tool-workflow/run-end': { readonly runId: WorkflowRunId; readonly stopReason: 'completed' | 'cancelled' | 'error' }
+    /**
+     * Records that the configured endpoint accepted one delivery through `throughSeq`.
+     * @deprecated Retained for logs written before DeepSeek session-log upload was removed.
+     */
+    'session-log-deepseek/delivery-accepted': {
+      /** Session identity the accepted delivery carried; inherited fork markers retain the parent's id. */
+      sessionId: SessionId
+      /** Accepted Session format generation; absence identifies version 0. */
+      sessionFormatVersion?: number
+      /** Last canonical event included in the accepted request. */
+      throughSeq: SessionSeq
+    }
   }
 }

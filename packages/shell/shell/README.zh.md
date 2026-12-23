@@ -53,7 +53,7 @@ seam 只有两种到期策略，没有任何移交协议。`'kill'` 在 deadline
 
 ### 选择并组合一个执行器
 
-挂载一个 `ctx.shell` 提供方。本地提供方通过[共享执行器基类](../shell-local/README.zh.md) 调用 `ctx.subprocess` 运行命令。基础 bundle 在 POSIX 上选择 `dsh-bash-sandbox`，在 Windows 上选择 `dsh-pwsh-sandbox`。两者分别继承 `dsh-bash-local` 和 `dsh-pwsh-local`。遥测通过 `program` 属性识别可执行文件。`bash` 和 `pwsh` 工具仅在挂载沙箱执行器时公布升权字段。如需使用不受沙箱限制的 Bash 提供方，可在包含子进程服务的组合中添加以下条目。
+挂载一个 `ctx.shell` 提供方。本地提供方通过[共享执行器基类](../shell-local/README.zh.md) 调用 `ctx.subprocess` 运行命令。基础 bundle 在 POSIX 上选择 `dsh-bash-sandbox`，在 Windows 上选择 `dsh-pwsh-sandbox`。两者分别继承 `dsh-bash-local` 和 `dsh-pwsh-local`。`program` 属性标识可执行文件。`bash` 和 `pwsh` 工具仅在挂载沙箱执行器时公布升权字段。如需使用不受沙箱限制的 Bash 提供方，可在包含子进程服务的组合中添加以下条目。
 
 ```yaml
 - id: bash

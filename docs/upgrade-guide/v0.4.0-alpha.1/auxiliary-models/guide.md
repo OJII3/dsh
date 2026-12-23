@@ -11,8 +11,6 @@ English | [中文](guide.zh.md)
 
 Session titles, Timeline reports and model translation now prefer DeepSeek Flash through the signed-in account, then the API key, then the primary model. This can change which provider receives conversation content and bills the request. Auto review keeps using the primary model by default. Both title strategies share one setting.
 
-The existing [session log upload setting](../../../../packages/session/session-log-deepseek/README.md#configuration) still applies when the auxiliary and primary models use different providers. Even a title request to DeepSeek can include pending session events and environment details. To disable this extra upload, set `config.enabled` to `false` on the `session-log-deepseek` entry. This leaves the task input and model choice unchanged.
-
 The settings loader validates each plugin before activation. A retired Timeline effort prevents the entire Timeline plugin from starting until you move it. Ignoring the field could send scheduled requests at a different reasoning effort and cost. Non-default retired translation limits also block translator activation to preserve request deadlines and output limits.
 
 ## Migration

@@ -172,7 +172,7 @@ One additional model request per response that needs review, plus transient prov
 
 #### KV Cache effect
 
-Requests are rebuilt deterministically. While the agent's conversation only grows, each review request is an exact prefix of the next one, and a compaction request appends a single trailing `compaction instruction` element onto the pre-compaction prefix, so routes that cache by prompt prefix reuse earlier reviews. Compaction, a reset of the tool declarations, a system prompt rewrite, a change of review model, and any other change to the policy, the verdict tool or the rendering start a new prefix. Each request carries the reviewed Session's `sessionId` and `purpose: 'auto-review'`, so routes that key caching or routing by Session send reviews under that Session's key. When [DeepSeek Session log uploads](../../session/session-log-deepseek/README.md#request-field) are enabled, eligible requests also carry Session log data unless an exclusion applies. Auto mode adds nothing to the main agent's requests.
+Requests are rebuilt deterministically. While the agent's conversation only grows, each review request is an exact prefix of the next one, and a compaction request appends a single trailing `compaction instruction` element onto the pre-compaction prefix, so routes that cache by prompt prefix reuse earlier reviews. Compaction, a reset of the tool declarations, a system prompt rewrite, a change of review model, and any other change to the policy, the verdict tool or the rendering start a new prefix. Each request carries the reviewed Session's `sessionId` and `purpose: 'auto-review'`, so routes that key caching or routing by Session send reviews under that Session's key. Auto mode adds nothing to the main agent's requests.
 
 ### Tool results
 

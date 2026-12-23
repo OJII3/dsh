@@ -53,7 +53,7 @@ Every execution starts from a `ShellExecRequest` with optional fields; the execu
 
 ### Choosing and composing an executor
 
-Mount one provider of `ctx.shell`. The local providers require `ctx.subprocess` to run commands through the [shared executor base](../shell-local/README.md). The base bundle selects `dsh-bash-sandbox` on POSIX and `dsh-pwsh-sandbox` on Windows. They extend `dsh-bash-local` and `dsh-pwsh-local` respectively. The `program` property identifies the executable for telemetry. The `bash` and `pwsh` tools advertise escalation fields only with a sandboxing executor. For an unconfined Bash provider, add this entry to a composition with a subprocess service.
+Mount one provider of `ctx.shell`. The local providers require `ctx.subprocess` to run commands through the [shared executor base](../shell-local/README.md). The base bundle selects `dsh-bash-sandbox` on POSIX and `dsh-pwsh-sandbox` on Windows. They extend `dsh-bash-local` and `dsh-pwsh-local` respectively. The `program` property identifies the executable. The `bash` and `pwsh` tools advertise escalation fields only with a sandboxing executor. For an unconfined Bash provider, add this entry to a composition with a subprocess service.
 
 ```yaml
 - id: bash

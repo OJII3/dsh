@@ -7,8 +7,6 @@ kind: "package-reference"
 
 English | [中文](README.zh.md)
 
-Desktop and Web interactions follow the [product analytics policy](../product-analytics/README.md).
-
 ## Summary
 
 This package lets users browse grouped or flat Session lists, choose a Workspace for a new Session, and manage Workspaces and Sessions through add, edit (name and folders), reorder, search, fork, archive, and Workspace deletion. Client plugins extend the Session row menu and hover buttons through slot lists. Pending interactions show warning dots; subagent- and side-origin Sessions stay hidden. An idle, unarchived Session row with active scheduled tasks shows a clock mark; its hover card lists them. Canonically distinct paths remain separate Workspaces. Adding a Workspace or folder requires a composed directory picker.

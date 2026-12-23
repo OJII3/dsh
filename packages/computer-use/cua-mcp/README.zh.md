@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-该组合包独立组成 `cua-mcp` profile，即 Computer Use 的 MCP stdio 服务器。每个 DSH 安装都以随附模板提供这个 profile，因此 `dsh --profile cua-mcp` 无需任何准备步骤，就能向一个 MCP 客户端提供 `cua_get_api_reference`、`cua_run_code` 与 `cua_reset`。该 profile 只由本组合包构成：不加载任何模型适配器、提示侧工具或遥测行。一个连接拥有一个 Agent，其程序在多次调用之间于内存中保留应用与窗口对象。默认由客户端处理应用访问和系统鼠标、键盘控制请求。模型由接入的 harness 提供。
+该组合包独立组成 `cua-mcp` profile，即 Computer Use 的 MCP stdio 服务器。每个 DSH 安装都以随附模板提供这个 profile，因此 `dsh --profile cua-mcp` 无需任何准备步骤，就能向一个 MCP 客户端提供 `cua_get_api_reference`、`cua_run_code` 与 `cua_reset`。该 profile 只由本组合包构成：不加载任何模型适配器或提示侧工具。一个连接拥有一个 Agent，其程序在多次调用之间于内存中保留应用与窗口对象。默认由客户端处理应用访问和系统鼠标、键盘控制请求。模型由接入的 harness 提供。
 
 ## 目录
 

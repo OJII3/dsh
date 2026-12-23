@@ -35,7 +35,7 @@ Apply this skill before committing or publishing changes. Removing content in a 
 
 Applies when a change adds or alters which user data the product collects, keeps, sends, or shares; the destination; the condition; the default; how a user turns it off; or any text that describes these. User data includes conversation content, file contents and paths, identifiers, usage events, feedback, the list of installed plugins, and logs or diagnostic files the product uploads.
 
-- The owning package README states in one place: what is sent, to which destination, under which condition, the default, how to turn it off, and what turning it off does not affect. For request fields and headers, the [wire reference](../../../docs/deepseek-llm-api-wire-extensions.md) states the same facts.
+- The owning package README states in one place: what is sent, to which destination, under which condition, the default, how to turn it off, and what turning it off does not affect.
 - State each condition as a user can observe it: the destination host, the setting, the kind of request. A provider id or an internal route name qualifies only when the documentation defines it.
 - Say that a flow is on by default in the first sentence that describes it.
 - When a payload carries an identifier, name it and say what it is derived from.

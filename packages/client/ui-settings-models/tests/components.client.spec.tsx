@@ -1429,7 +1429,6 @@ describe('ModelsSection', () => {
     }))
     const { face, mutate } = scriptedFace({ set })
     const onClose = vi.fn()
-    const onSubmitCredential = vi.fn()
     const { ProviderEditor } = await import('../src/client/ProviderEditor.tsx')
 
     render(<ProviderEditor
@@ -1449,7 +1448,6 @@ describe('ModelsSection', () => {
       submitLabelKey="onboardingSave"
       submitBusyLabelKey="onboardingSaving"
       onClose={onClose}
-      onSubmitCredential={onSubmitCredential}
     />)
 
     const key = screen.getByLabelText<HTMLInputElement>(en.keyInput)
@@ -1478,7 +1476,6 @@ describe('ModelsSection', () => {
     save.focus()
     fireEvent.click(save)
     expect(document.activeElement).toBe(key)
-    expect(onSubmitCredential).not.toHaveBeenCalled()
     expect(set).not.toHaveBeenCalled()
 
     fireEvent.change(key, { target: { value: '  sk-onboarding  ' } })
@@ -1488,7 +1485,6 @@ describe('ModelsSection', () => {
     expect(save.disabled).toBe(false)
     fireEvent.click(save)
 
-    expect(onSubmitCredential).toHaveBeenCalledOnce()
     expect(await screen.findByText(en.onboardingSaving)).toBeTruthy()
     expect(set).toHaveBeenCalledWith('DEEPSEEK_API_KEY', 'sk-onboarding')
     expect(mutate).not.toHaveBeenCalled()

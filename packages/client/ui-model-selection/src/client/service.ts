@@ -3,7 +3,6 @@
  * the directory when its owning scope ends.
  * @see [Understand the implementation](../../README.md#understand-the-implementation)
  */
-import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
@@ -106,8 +105,6 @@ export class ModelDirectoryResolver extends Service {
       () => sessions.subagentAddress(sessionId),
       this.catalog,
       binding.session.projections.faceOf('modelSelection'),
-      () => binding.session.getSnapshot().blank,
-      (name, attributes) => this.ctx.get('productAnalytics')?.track(name, attributes),
     )
     live.directories.set(binding, directory)
     actx.effect(() => () => {

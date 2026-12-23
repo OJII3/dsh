@@ -25,7 +25,6 @@
     { "path": "../ui-sidebar" },
     { "path": "../shortcuts/tsconfig.client.json" },
     { "path": "../modules/tsconfig.client.json" },
-    { "path": "../product-analytics/tsconfig.client.json" },
     { "path": "../ui-layout" }
   ]
 }

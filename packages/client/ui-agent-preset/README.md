@@ -45,8 +45,6 @@ The cards for Agent Mode, Chat mode, and Legacy mode include a read-only guide w
 
 **Let the agent create a session mode** in Settings and **Let the agent create a plugin** under **Plugins → Add plugin** open a task in Agent Mode. Each action appends an editable prompt to the draft in the current or most recent workspace without submitting it. If neither workspace exists, the app asks the user to choose one. Neither action changes the default. The plugin menu explains when Agent Mode is unavailable. The settings action appears only when Agent Mode is available and the conversation flow is mounted.
 
-On Desktop, the optional [product analytics](../product-analytics/README.md) service receives `agent_preset_switch` when a direct mode-picker choice moves to a different built-in preset: an unbound choice counts once it is staged for the next Session, and a choice for the bound Session counts once the Host applies it. The event carries the source and target categories mapped from the preset id (`cordis` is `creator`; `chat`, `ptc`, `minimal`, and `standard` keep their ids; any other id is `other`) and the Coding Tools setting known at the choice. Custom targets, refused choices, choices the Host settles on another preset, default changes and their blank-Session synchronization report nothing, and neither does a choice made while the source mode or Coding Tools setting is unknown. Custom preset ids and names are not collected.
-
 Built-in cards fill one column in the order Agent, Chat, Legacy. Toggling a mode keeps the other cards at full width. Custom cards use a separate grid below.
 
 <a id="understand-the-implementation"></a>

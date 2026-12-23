@@ -31,10 +31,6 @@
         model: deepseek-v4-flash
         cwd: !!js process.cwd()
 
-- id: session-log-deepseek
-  config:
-    enabled: false
-
 - id: sandbox-policy
   inject: []
   config:
