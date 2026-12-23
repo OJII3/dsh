@@ -1180,18 +1180,10 @@ describe('CI workflow', () => {
       })
       .map(([name]) => name)
       .sort()
-    expect(pushReachable).toEqual(['python-runtime', 'serial-linux-selfhosted', 'serial-windows', 'unit', 'windows'])
+    expect(pushReachable).toEqual(['python-runtime', 'serial-linux-selfhosted', 'serial-windows', 'windows'])
     expect(workflowJob(workflow, 'python-runtime').if).toBe(
       "github.event_name == 'push' && github.ref == 'refs/heads/master' && github.event.repository.fork == false",
     )
-    const unit = workflowJob(workflow, 'unit')
-    expect(unit.if).toBe(
-      "github.event_name == 'push' && github.ref == 'refs/heads/master' && github.event.repository.fork == true",
-    )
-    expect(unit['runs-on']).toBe('ubuntu-latest')
-    expect(unit.env).toEqual({ DSH_COVERAGE_TEST_TIMEOUT_MS: '90000' })
-    if (!Array.isArray(unit.steps)) throw new TypeError('CI master unit lane must define steps')
-    expect(unit.steps.filter(isRecord).find(step => step.name === 'Run unit tests')?.run).toBe('pnpm run check:ci:unit')
 
     // Manual benchmarks retain their bounded fan-out.
     for (const name of ['larger-runner-benchmark', 'consolidated-runner-benchmark']) {
@@ -1216,7 +1208,6 @@ describe('CI workflow', () => {
       [prWorkflow, 'node-24-consumers'],
       [prWorkflow, 'node-24-web-snapshot'],
       [masterWorkflow, 'serial-linux-selfhosted'],
-      [masterWorkflow, 'unit'],
     ] as const
     for (const [workflow, jobKey] of redirectLanes) {
       const job = workflowJob(workflow, jobKey)
@@ -1465,7 +1456,6 @@ describe('bubblewrap preparation script', () => {
     ['ci.yml:node-24-web-snapshot', hostedOnly],
     ['ci.yml:node-compat', hostedOnly],
     ['e2e.yml:e2e', undefined],
-    ['ci-master.yml:unit', undefined],
   ])
 
   it.each(['ci.yml', 'ci-master.yml', 'e2e.yml'])(
