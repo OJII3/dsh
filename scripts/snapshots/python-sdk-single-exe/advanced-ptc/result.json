@@ -967,7 +967,7 @@
       "data": {
         "commandId": "{{command:1}}",
         "kind": "success",
-        "text": "Feedback recorded for session {{parent}}\nAnonymous user: {{anonymous-user}}."
+        "text": "Feedback recorded for session {{parent}}"
       }
     },
     {
@@ -2225,7 +2225,7 @@
           "data": {
             "commandId": "{{command:1}}",
             "kind": "success",
-            "text": "Feedback recorded for session {{parent}}\nAnonymous user: {{anonymous-user}}."
+            "text": "Feedback recorded for session {{parent}}"
           }
         }
       }

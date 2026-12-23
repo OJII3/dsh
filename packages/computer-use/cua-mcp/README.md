@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This bundle composes the standalone `cua-mcp` profile, an MCP stdio server for Computer Use. Every DSH installation ships the profile as a template, so `dsh --profile cua-mcp` serves `cua_get_api_reference`, `cua_run_code`, and `cua_reset` to one MCP client without a setup step. The profile is this bundle alone: no model adapter, prompt-side tool, or telemetry row loads. One connection owns one Agent whose programs keep application and window objects in memory between calls. By default, the client handles requests for app access and system mouse and keyboard control. The connected harness owns the model.
+This bundle composes the standalone `cua-mcp` profile, an MCP stdio server for Computer Use. Every DSH installation ships the profile as a template, so `dsh --profile cua-mcp` serves `cua_get_api_reference`, `cua_run_code`, and `cua_reset` to one MCP client without a setup step. The profile is this bundle alone: no model adapter or prompt-side tool loads. One connection owns one Agent whose programs keep application and window objects in memory between calls. By default, the client handles requests for app access and system mouse and keyboard control. The connected harness owns the model.
 
 ## Table of Contents
 
