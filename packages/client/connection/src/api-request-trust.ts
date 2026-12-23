@@ -148,13 +148,17 @@ export function isTrustedApiRequest(
 
 /**
  * Whether the request is a top-level GET navigation whose response is a document.
+ * A service worker forwarding a top-level navigation keeps the navigation mode
+ * and cross-site label but reaches the Host with destination `empty`; a frame
+ * navigation keeps its frame destination and stays refused.
  * @param request - Request method and Fetch Metadata headers.
  * @returns true only for a browser top-level document navigation.
  */
 function isCrossSiteDocumentNavigation(request: ConnectionTrustRequest): boolean {
   if (request.method !== 'GET') return false
+  const destination = header(request.headers, 'sec-fetch-dest')
   return header(request.headers, 'sec-fetch-mode') === 'navigate'
-    && header(request.headers, 'sec-fetch-dest') === 'document'
+    && (destination === 'document' || destination === 'empty')
 }
 
 /**
