@@ -82,7 +82,6 @@ jobs:
       DSH_DESKTOP_TARGET_ARCH: x64
       DSH_PACKAGING_PRESET: ${{ inputs.preset }}
       DSH_DESKTOP_UPDATE_CHANNEL: ${{ inputs.update_channel }}
-      DSH_TELEMETRY_DISABLED: '1'
       PACKAGE_VERSION_MODE: ${{ inputs.version_mode }}
       PACKAGE_BUILD_VERSION: ${{ inputs.build_version }}
       PACKAGE_SOURCE_REF: ${{ inputs.source_ref }}

@@ -1282,9 +1282,6 @@
     "e03b42323a885a738c973e7a29dc73dc20718d78dec711fb9283b6e2eeb21421": 1,
     "fd36a9f5053d73524836727756630cbe9414f8b5506f059964e31c8732d83ba4": 1
   },
-  "packages/client/product-analytics/src/client/index.ts": {
-    "20f7bc034709f0b91cb57df13e0e25d330ce7464a5a00d4c6a72ff6166abe4ea": 1
-  },
   "packages/client/resources/src/client/resources.ts": {
     "265ec40586bfe622fb62744e3521853b98512404dc6c984b2e9b04a583b5d306": 1
   },
@@ -4573,13 +4570,6 @@
     "a86bc7566f7b4b1a113e321ba118b9c0507768dd632a531b7dc9904d54a32e94": 1,
     "c16c5d8523241864b2c9110edfa6c50ccba3c5a00527f0420c15b4dbb2a1598a": 1
   },
-  "packages/host/product-telemetry-otel/src/index.ts": {
-    "3ca27c8f705c846f5f84fc278447c5a5dd7af7307e942514870d27821bbddf1d": 1,
-    "48531f76c5cd05c1c58901dc74b8f290b3dd849749e73524b01a0b88a8753f1a": 1,
-    "901d6cb441da57e628f7c0faf93665abe19c2c1a5ecc8eae61d05f969053a07c": 1,
-    "9c85b23c468733918c3355a1ebbb5b28ba94fd6d3ed1de840647faf2fafd6bb9": 1,
-    "d1820b0798f3111d7d8fe8bdc3c79a2f614ea81ca7f419574aa702c8bfd92968": 1
-  },
   "packages/host/webserver/src/index.ts": {
     "2346a392cd81c99cf645c9ce7ef4b6d352ad79019a51916f70fe3e42aca57370": 1,
     "34df84d41dc41b1b5ed3c717ad17a3c8516864b0261ae1d394a183873807b7ad": 1,
@@ -4653,14 +4643,6 @@
     "1fbe6e5cce03a8a386077240a58920d63fb8b6226487908c638a0513d61f79ff": 1,
     "92917959c3b562ca6755bd48cd35aced421b9ae2a43ccccc597675b72ee14024": 1,
     "accb39cede21cebbccb4a9b5dfbe2246ddc1e5f24a9aa604738d25cc6fb027fb": 1
-  },
-  "packages/llm/deepseek-llm-api-extensions/src/index.ts": {
-    "3fdf825b61ab94cf47e8642ba325b20fa59790cbccec786cb1229a09d1ac7b01": 1,
-    "5e647a6743f84b87bd638c6bda00aebbbebad51545204dfe20e366f7bddb8363": 1,
-    "695db6cab557c85e78e3e4c7d6fa8fa8fb2ec3e9eede05d52c486e663712673f": 1,
-    "a00ea64d65c447a39455435352e98c0448b166e5f905ce96db2c09495eb90e86": 1,
-    "a5eb7ad5edb168ef7ac27b28a81865c575f303ea665b3ae15f7433f76b5d64b2": 1,
-    "f1759658045a0a1a860babc17196483c9f6c8d76ca2365005cc55fb5ea4e8f9f": 1
   },
   "packages/llm/llm-deepseek-account/src/config.ts": {
     "32ecd006c5551d0e3148142dea7132f7e1c2a8b2e9cdffa17437e7ea59b41a36": 1,
@@ -4806,9 +4788,6 @@
     "ac0f457598451bf43530e26034226128d70d1bfc69d4fe4bfaab7120322fcb75": 1,
     "b47a232ccc60115a9eb42441d8f75762a1a27784ee10cb6f8b259ac226eb2db4": 1,
     "c250a0d557133b41b15061664518d95c587ecbad9f6e47cccda1c3a01fc5af9b": 1
-  },
-  "packages/llm/plugin-package-inventory-deepseek/src/index.ts": {
-    "b819fa1e1a274f73ee3f0fe9b3faaae18e5d85a227ef0f10daa440428a04c459": 1
   },
   "packages/llm/token-meter/src/breakdown-projection.ts": {
     "4fe2df2e4038b91a52a7721d51acc9f686a7ccee855e76a41a610c83b0b45571": 1,
@@ -5213,14 +5192,6 @@
   "packages/session/session-format/src/error.ts": {
     "0ef09f1cb4c3d1b17c126088d200ae135da2a0e253f5113807b1e7df051c2b83": 1
   },
-  "packages/session/session-log-deepseek/src/custom-endpoints.ts": {
-    "c10ed65870cb159d8e6e052c9ef28f99c71bf7007092cec6075ebe97f6dbae7f": 1
-  },
-  "packages/session/session-log-deepseek/src/index.ts": {
-    "266b1ed3bf9779fed514de7dccb2d97782c7c1ac471e6c52e7788f3719505260": 1,
-    "524c8863b5d0f67dca14550f5b83da840b2dc495c965c6b8cb68c71d636cbd2b": 2,
-    "87ef001367e9b16ed6e1ff30f638d5ee38ddb0db37d55349bafa59169e18f16e": 1
-  },
   "packages/session/session-persistence-jsonl/src/format.ts": {
     "08a299633687348db41ea02b6a7623c0b61454c5d0f6194294e73304517b432a": 1,
     "09bb0e5628ecd5ba9ebb2603d463525bcf825cd1e3de14f5c98a680bbc486754": 1,
@@ -5438,22 +5409,6 @@
     "70ca1079d2424f521d410c7a0d98a8f55a47925ec26aa8fb87ac345ff7544236": 1,
     "8e5c6864562cf3fa644443ae76719fe2b71e156b12da0d40ec38fa6bb003869f": 1,
     "9f98c705e8cfd4526cf8720e02bfd324ad394031f3d5fd866610cda0b91653f3": 1
-  },
-  "packages/session/session-telemetry-otel/src/index.ts": {
-    "0728cb1e46a6a611eef28691c36facb998cab9ba56ca7383ec3d0aaae8ad9c97": 1,
-    "150fbe62567dd91ad51fda5afa711e24b12448ee29518ebe232984c371d3347a": 1,
-    "28354714d4d5dac3969861c76fc1a684f7922c47cbe62abed8be5e1eb4dcf088": 1,
-    "47703b7c27b5ab4baf1544d40bb9e1545d191bae50ac1265a49305468eb2fc38": 1,
-    "55049434d147e780b3a6707f0e1a0f6033a680bf6f3f0249de930ca93871aa77": 1,
-    "5ec6d96bab7aebd4d87e2761cab2bce74474dacfe382322bccd3309de21dc22b": 1,
-    "674a80437d8ac5be43d9cf68cc9120d41fa7336dbc80682af8a5cfdbbf1e1589": 1,
-    "84fca03a9142b9dfc0c6e50e5d7500d455914dc4004cc11a2e38b4ab3bc8729d": 1,
-    "8c64ec814e6609716d535c085dc69b09a9c469f1aef1e8398e351c16f7d46a9f": 1,
-    "ba82c5534b83bcdb793b5bfaf2bf18d4c229969e1151f049e15b51e3589c068d": 1,
-    "cfa42c3ba35c3251d2523e7bdc6a3d907a4a2d35987d1425aed193a73f2c9c90": 1
-  },
-  "packages/session/session-telemetry/src/coordinator.ts": {
-    "485c16fd39eac9289390a765430b9ad2d56fc965336f9bcc890ced59c06aedd0": 1
   },
   "packages/session/session-title-first-prompt-llm/src/index.ts": {
     "0001833225738128451f778dbc3a7e7a048651c70526ee6ce51fca95f1e3a365": 1,
@@ -5936,19 +5891,6 @@
   },
   "packages/team/tool-agent-team/src/index.ts": {
     "f2ffa7d46371ed1281ced659d2b64ef5c74589e3ee1f674e3def9152e851b0a7": 1
-  },
-  "packages/telemetry/otel/src/event-transport.ts": {
-    "c4ee237adb3081585b02f47ee972b9076b392d256538b7fc7b66439421af65ef": 1
-  },
-  "packages/telemetry/otel/src/session-log.ts": {
-    "0b13e2c3098e450891023526ac7564b3de43ae39bea4fdd2dfe723f89f31cfcd": 1,
-    "0eff734773101c2fbbe8110ef19fe8408523d66639f2cbbdf9f8acbb8b34273d": 1,
-    "485c16fd39eac9289390a765430b9ad2d56fc965336f9bcc890ced59c06aedd0": 2,
-    "53ed01463fa7773f0959207899c2e3eb7104173ffb23c1c1357b35d026361c2b": 1,
-    "c6d7b0400cb2fba4be27a634c1242690f5972bc5746e124064a7cdf96ce12adf": 1,
-    "dbab7fc20429f4012f0635c039713fc093a40ce7c9737ac72af334f21fb59fc4": 1,
-    "de1ecc2d39d69b00ce40916ea329663aba2b2a89955d9ea23f2e5ee1979042c7": 1,
-    "e48fbee8831dca414684a1cb7fec7d605c1a77dbead54ecf5b0886e38c863d96": 1
   },
   "packages/terminal/terminal-bash/src/config.ts": {
     "04abb28485e8b88a13dac8e19e55a9c0c1eb18687aa9753aa2f9b20d71c364e2": 1,

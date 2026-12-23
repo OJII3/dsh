@@ -9,7 +9,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, expect, it, vi } from 'vitest'
-import { CONFIG_ENDPOINT } from '../src/config.ts'
 import RemoteConfig from '../src/index.ts'
 import { load } from 'js-yaml'
 
@@ -21,11 +20,10 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function boot(root: string, endpoint = 'https://example.test/config', withAccount = false) {
+async function boot(root: string, endpoint = 'https://example.test/config') {
   const ctx = new Context()
   contexts.push(ctx)
   ctx.baseUrl = pathToFileURL(root).href + '/'
-  if (withAccount) ctx.provide('deepseekAccount', { getDeviceIdentity: async () => ({ userId: 'abc' }) })
   await ctx.plugin(Loader)
   Object.assign(ctx.loader.builtins, { include: Include, storage: Storage, json: StorageJson, domain: StorageDomain, config: RemoteConfig })
   const shipped = load(await readFile(new URL('../../../../apps/desktop-host/cordis.patch.yml', import.meta.url), 'utf8')) as {
@@ -84,21 +82,4 @@ it.each([
   vi.stubGlobal('fetch', async () => { throw new Error('offline') })
   const offline = await boot(root)
   await vi.waitFor(() => { expect(offline.remoteConfig.get()).toMatchObject({ source: 'cache', configuration: { revision: 'recovered' } }) })
-})
-
-it.each([false, true])('delivers home identity at the fixed endpoint with account provider: %s', async (withAccount) => {
-  const root = await mkdtemp(join(tmpdir(), 'dsh-remote-config-'))
-  roots.push(root)
-  vi.stubEnv('DSH_HOME', root)
-  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => new Response('schema_version: 1\nrevision: identity\nfeatures: {}'))
-  vi.stubGlobal('fetch', fetcher)
-  try {
-    await boot(root, CONFIG_ENDPOINT, withAccount)
-    await vi.waitFor(() => { expect(fetcher).toHaveBeenCalled() })
-    const headers = new Headers(fetcher.mock.calls[0]![1].headers)
-    expect(headers.get('X-Harness-Anonymous-User-Id')).toBe((await readFile(join(root, '.anonymous-user-id'), 'utf8')).trim())
-    expect(headers.has('X-Harness-User-Hash')).toBe(withAccount)
-  } finally {
-    vi.unstubAllEnvs()
-  }
 })

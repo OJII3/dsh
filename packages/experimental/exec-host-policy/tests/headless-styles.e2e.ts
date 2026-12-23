@@ -60,7 +60,6 @@ describe('tool execution hosts through the headless profile', { retry: 0 }, () =
       binScript: join(repo, 'apps/cli/src/bin.ts'), sourceImport: 'tsx/esm', tsconfigPath: join(repo, 'tsconfig.json'),
       configPath: '', processTimeoutMs,
       binArgs: ['headless', '--patch', overlay, '--patch', './style.patch.json', '--json', task],
-      env: { DSH_TELEMETRY_DISABLED: '1' },
       async prepare(cwd) {
         dev = join(await realpath(cwd), 'dev')
         await mkdir(dev)
@@ -103,7 +102,6 @@ describe('programs of a PTC root through the headless profile', { retry: 0 }, ()
       binScript: join(repo, 'apps/cli/src/bin.ts'), sourceImport: 'tsx/esm', tsconfigPath: join(repo, 'tsconfig.json'),
       configPath: '', processTimeoutMs,
       binArgs: ['headless', '--patch', overlay, '--patch', './style.patch.json', '--json', task],
-      env: { DSH_TELEMETRY_DISABLED: '1' },
       async prepare(directory) {
         const cwd = await realpath(directory)
         const dev = join(cwd, 'dev')

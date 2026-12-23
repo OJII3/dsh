@@ -1,4 +1,3 @@
-import { sanitizeInstallInput } from './sanitize-install-input.ts'
 /**
  * The plugin manager's state: the Host's bundles joined with its plugin
  * entries, the action in flight, the install run, and the confirmation an
@@ -6,7 +5,6 @@ import { sanitizeInstallInput } from './sanitize-install-input.ts'
  * after each action and after every `plugin-manager/changed` event, so a
  * change made on another surface shows here without a manual refresh.
  */
-import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {
@@ -704,7 +702,6 @@ export class PluginManagerController {
   private inspectAbort: AbortController | undefined
   private request: InstallRequest | undefined
   private noticeSeq = 0
-  private analyticsAttempt: { input: string; started: number } | undefined
   private registryRead: RegistryRead | undefined
   /** A Discover entry chose the dialog's registry; that choice applies to this dialog only and is never remembered. */
   private transientRegistry = false
@@ -785,7 +782,6 @@ export class PluginManagerController {
       ensure: () => { if (this.getSnapshot().status === 'idle') void this.load() },
       refresh: () => { void this.refresh() },
       openInstall: () => {
-        this.ctx.get('productAnalytics')?.track('plugin_add_button_click', {})
         this.openDialog()
       },
       installFrom: ({ spec, registry, title, version }) => {
@@ -801,7 +797,6 @@ export class PluginManagerController {
           void this.cancelInstall()
           return
         }
-        if (this.getSnapshot().install.phase === 'checking' || this.getSnapshot().install.subject?.bundled) this.finishAnalytics('cancelled')
         this.abortInspect()
         this.registryRead = undefined
         this.patch({ install: IDLE_INSTALL })
@@ -853,7 +848,6 @@ export class PluginManagerController {
         void this.run(packageName, { packageName, action: enabled ? 'enable' : 'disable' }, async () => {
           const result = await this.ctx.remote.pluginManager.setBundleEnabled(packageName, enabled)
           this.applied(result, packageName)
-          if (result.ok && (result.value.application === 'applied' || result.value.application === 'restart-required')) this.trackToggle(packageName, enabled)
         })
       },
       update: (packageName) => {
@@ -879,7 +873,6 @@ export class PluginManagerController {
       },
       uninstall: (packageName) => {
         this.pendingConfirm = () => this.run(packageName, { packageName, action: 'uninstall' }, async () => {
-          this.ctx.get('productAnalytics')?.track('confirm_uninstall_plugin', { plugin_name: packageName })
           this.applied(await this.ctx.remote.pluginManager.removeBundle(packageName), packageName)
         })
         this.patch({ confirm: { action: 'uninstall', packageName } })
@@ -890,7 +883,6 @@ export class PluginManagerController {
         void this.run(rowKey(entryId), { packageName: entryId, action: enabled ? 'rowEnable' : 'rowDisable' }, async () => {
           const result = await this.ctx.remote.pluginManager.setPluginEnabled(entryId, enabled)
           this.applied(result, entryId)
-          if (result.ok && (result.value.application === 'applied' || result.value.application === 'restart-required')) this.trackToggle(entryId, enabled, true)
         })
       },
       dismissNotice: () => { this.patch({ notice: null }) },
@@ -1010,7 +1002,7 @@ export class PluginManagerController {
     const approval = approvedBuilds === undefined ? {} : { approvedBuilds: [...approvedBuilds] }
     const answer = await this.ctx.remote.pluginManager.updateBundle(update.packageName, update.to,
       source.kind === 'registry' ? { registry: source.registry, requestId, ...approval } : { spec: source.spec, requestId, ...approval })
-    // Refresh inventory while the update is still running so removal tracking never mistakes a mid-update snapshot for uninstall.
+    // Refresh inventory while the update is still running.
     await this.load()
     // Nothing closes or replaces a running update before its answer; after disposal `patch` publishes nothing.
     const current = this.getSnapshot().update as UpdateState
@@ -1278,10 +1270,6 @@ export class PluginManagerController {
         spec: target.spec, registry: null, ...local ? {} : { saveExact: true },
       }
     }
-    if (this.ctx.get('productAnalytics')?.enabled) {
-      this.analyticsAttempt = { input: sanitizeInstallInput(spec), started: Date.now() }
-      this.ctx.get('productAnalytics')?.track('plugin_install_click', { input_value: sanitizeInstallInput(spec) })
-    }
     if (listed?.availability === 'installation' && listed.optional && listed.listedByDefault === false
       && !listed.enabled && listed.error === undefined && listed.readOnlyReason === undefined) {
       this.abortInspect()
@@ -1295,14 +1283,12 @@ export class PluginManagerController {
       return
     }
     if (listed !== undefined && listed.availability !== 'missing' && catalogSubject === undefined) {
-      this.finishAnalytics('failed', 'already-installed')
       this.patchInstall({ phase: 'idle', inputError: { problem: listed.availability === 'installation' ? 'shipped' : 'already-installed', reason: spec } })
       return
     }
     const choice = install.registry
     const typed = choice.kind === 'custom' ? choice.url.trim() : undefined
     if (typed !== undefined && !REGISTRY_URL.test(typed)) {
-      this.finishAnalytics('failed', 'invalid-registry')
       this.patchInstall({ phase: 'idle', registryError: true, registryOpen: true })
       return
     }
@@ -1332,13 +1318,11 @@ export class PluginManagerController {
     if (this.gone(controller.signal)) return
     this.inspectAbort = undefined
     if (!inspected.ok) {
-      this.finishAnalytics('failed', inspected.error.code)
       this.patchInstall({ phase: 'idle', inputError: { problem: 'unknown', reason: inspected.error.message } })
       return
     }
     if (inspected.value.status === 'refused') {
       const { problem, reason, registries } = inspected.value
-      this.finishAnalytics('failed', problem)
       this.patchInstall({ phase: 'idle', inputError: { problem, reason, ...registries === undefined ? {} : { registries } } })
       return
     }
@@ -1395,7 +1379,6 @@ export class PluginManagerController {
       return
     }
     this.request = undefined
-    this.finishAnalytics('unknown')
     this.patchInstall({ phase: 'unknown', failure: null, runs: settledRuns(this.getSnapshot().install.runs, null) })
     this.notifyHiddenInstall('unknown')
     void this.load()
@@ -1403,19 +1386,17 @@ export class PluginManagerController {
 
   private async settleInstall(result: ChangeResult, request: InstallRequest): Promise<void> {
     if (result.application === 'cancelled') {
-      this.finishAnalytics('cancelled', undefined, result.bundle)
       this.offerSpecAgain({ kind: 'cancelled', seq: ++this.noticeSeq })
       void this.load()
       return
     }
     if (result.application !== 'failed') {
-      // Refresh inventory before transitioning to `done` so removal tracking and post-install UI observe the installed bundle.
+      // Refresh inventory before transitioning to `done` so post-install UI observes the installed bundle.
       request.cancellation = undefined
       this.patchInstall({ phase: 'applying' })
       await this.load()
       if (this.disposed) return
     }
-    this.finishAnalytics(result.application === 'failed' ? 'failed' : 'success', result.application === 'failed' ? result.error?.code : undefined, result.bundle)
     const { runs, attempts } = this.getSnapshot().install
     this.request = undefined
     // The Host's answer names every registry it asked, whether or not each attempt's announcement arrived.
@@ -1448,7 +1429,6 @@ export class PluginManagerController {
     if (completed.subject?.selection !== undefined && result.bundle !== undefined) {
       this.applied({ ok: true, value: result }, result.bundle)
       this.patch({ highlight: result.bundle })
-      if (completed.subject.selection) this.trackToggle(result.bundle, true)
     }
     this.notifyHiddenInstall('done')
   }
@@ -1469,7 +1449,6 @@ export class PluginManagerController {
     const install = this.getSnapshot().install
     const pending = install.failure?.pendingBuilds
     if (install.phase !== 'failed' || install.subject === null || pending === undefined || pending.length === 0) return
-    if (this.ctx.get('productAnalytics')?.enabled) this.analyticsAttempt = { input: sanitizeInstallInput(install.subject.spec), started: Date.now() }
     await this.startInstall(install.subject, pending)
   }
 
@@ -1483,7 +1462,6 @@ export class PluginManagerController {
     const request = this.request
     if (install.phase === 'checking' || install.phase === 'failed' || install.phase === 'unknown'
       || (install.phase === 'starting' && request === undefined)) {
-      if (install.phase === 'checking' || install.phase === 'starting') this.finishAnalytics('cancelled')
       this.abortInspect()
       this.offerSpecAgain()
       return
@@ -1509,7 +1487,6 @@ export class PluginManagerController {
       return
     }
     if (result.value.status === 'cancelled') {
-      this.finishAnalytics('cancelled')
       this.offerSpecAgain({ kind: 'cancelled', seq: ++this.noticeSeq })
       void this.load()
     } else if (result.value.status === 'too-late') {
@@ -1560,11 +1537,8 @@ export class PluginManagerController {
     if (name !== null) {
       const result = await this.ctx.remote.pluginManager.setBundleEnabled(name, true)
       if (this.disposed) return
-      this.finishAnalytics(result.ok && result.value.application !== 'failed' ? 'success' : 'failed',
-        result.ok ? result.value.error?.code : result.error.code, name)
       try {
         this.applied(result, name)
-        if (result.ok && (result.value.application === 'applied' || result.value.application === 'restart-required')) this.trackToggle(name, true)
       } catch (error) {
         this.patch({ notice: failedNotice(error, { packageName: name, action: 'enable' }, ++this.noticeSeq) })
       }
@@ -1622,27 +1596,6 @@ export class PluginManagerController {
       case 'applied':
         return
     }
-  }
-
-  private trackToggle(name: string, enabled: boolean, row = false): void {
-    const bundle = this.getSnapshot().packages.find(pkg => row ? pkg.rows.some(item => item.entryId === name) : pkg.name === name)
-    const pluginName = row ? bundle?.rows.find(item => item.entryId === name)?.moduleName : name
-    if (bundle === undefined || pluginName === undefined) return
-    this.ctx.get('productAnalytics')?.track('plugin_toggle', {
-      plugin_name: pluginName, plugin_type: row ? 'plugin' : 'bundle', is_enabled: enabled, is_builtin: bundle.availability === 'installation',
-    })
-  }
-
-  private finishAnalytics(status: 'success' | 'failed' | 'cancelled' | 'unknown', reason?: string, name?: string): void {
-    const attempt = this.analyticsAttempt
-    this.analyticsAttempt = undefined
-    if (attempt === undefined || this.disposed) return
-    const errorReason = status === 'cancelled' ? 'user_cancelled' : status === 'unknown' ? 'unknown_result' : reason
-    this.ctx.get('productAnalytics')?.track('install_plugin_result', {
-      input_value: attempt.input, is_success: status === 'success',
-      duration: Math.max(0, Date.now() - attempt.started),
-      ...errorReason === undefined ? {} : { error_reason: errorReason }, ...name === undefined ? {} : { plugin_name: name },
-    })
   }
 
   private patch(next: Partial<PluginManagerState>): void {

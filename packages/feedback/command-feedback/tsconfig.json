@@ -27,9 +27,6 @@
       "path": "../../core/session-store"
     },
     {
-      "path": "../../identity/anonymous-user-id"
-    },
-    {
       "path": "../../typert/protocol"
     }
   ]

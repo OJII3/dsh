@@ -90,16 +90,6 @@
   "packages/session/session-data-persisted/src/data.ts": {
     "396b1ca1bcc49f8f2704a576e482ff5d6073822c933eb79b977f128a7d8a1379": 1
   },
-  "packages/session/session-log-deepseek/src/index.ts": {
-    "03abe329fed926cc46f44abfff72d2f97e52b6fcb4017df2251b711201b654f5": 1,
-    "d06dd9cb489792ab3cd778598b7190b7b0e6d2d2a10e90c27245b064ac8acd5a": 1
-  },
-  "packages/session/session-telemetry-otel/src/index.ts": {
-    "d06dd9cb489792ab3cd778598b7190b7b0e6d2d2a10e90c27245b064ac8acd5a": 1
-  },
-  "packages/session/session-telemetry/src/coordinator.ts": {
-    "03abe329fed926cc46f44abfff72d2f97e52b6fcb4017df2251b711201b654f5": 1
-  },
   "packages/session/session-title/src/index.ts": {
     "03abe329fed926cc46f44abfff72d2f97e52b6fcb4017df2251b711201b654f5": 1
   },
