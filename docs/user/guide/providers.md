@@ -24,6 +24,10 @@ A saved key appears as read-only text: its masked preview, followed by the **Rep
 
 An editable, nonempty key draft has an eye button. Select **Show secret** to check what you typed, and **Hide secret** to mask it again. Changing the input or returning to read-only text masks it again. Native password fields do not offer cut; select the draft and press Backspace to erase it, or reveal it before cutting. Stored credentials remain write-only.
 
+### Sign in with ChatGPT
+
+The `openai` and `openai-codex` cards can sign in with a ChatGPT plan instead of an API key. Edit or add the provider and choose **Continue with ChatGPT** for `openai` or **OpenAI (ChatGPT plan)** for `openai-codex`; the panel opens the browser step and accepts the redirect URL from a browser on another machine. Saving the provider makes the account usable, and a saved row supplied by that sign-in carries the **Signed in with ChatGPT** mark. OpenAI decides plan eligibility and applies its [Sign in with ChatGPT Terms](https://openai.com/policies/sign-in-with-chatgpt-terms/); **Manage usage** opens ChatGPT's usage settings. The sign-in appears only when the deployment sets `chatGptSignIn: true` on `llm-pi-ai`, which the shipped base bundle enables for `openai`. Signing out forgets the stored credential.
+
 ## Add a custom model API
 
 Switch the card to **Custom model API** for a relay, a company gateway, a self-hosted server, or any provider absent from the installed catalog. Supply a lowercase Provider ID, base URL, API protocol, credential, and at least one model. The **API protocol** must be the one your gateway speaks, and the picker offers four: OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Gemini API, stored in the active profile's `cordis.patch.yml` as `openai-completions`, `openai-responses`, `anthropic-messages`, and `google-generative-ai`. A Gemini API base URL includes the API version, such as `https://gateway.example/v1beta`. A provider speaks one protocol, so a gateway that serves two needs two providers.
