@@ -95,6 +95,8 @@ jobs:
         env:
           # Blank dispatch inputs build all targets.
           TARGETS: ${{ inputs.targets || 'node24-linux-x64,node24-linux-arm64,node24-macos-arm64,node24-macos-x64,node24-win-x64' }}
+          REPOSITORY_FORK: ${{ github.event.repository.fork }}
+          CI: ${{ inputs.ci }}
         run: |
           set -euo pipefail
           matrix='[]'
@@ -102,6 +104,11 @@ jobs:
           for raw in "${targets[@]}"; do
             t="$(echo "$raw" | xargs)" # trim surrounding whitespace
             [ -z "$t" ] && continue
+            if [ "$REPOSITORY_FORK" = "true" ] && [ "$CI" = "true" ]; then
+              case "$t" in
+                node24-macos-*) continue ;;
+              esac
+            fi
             # Native-only: hosted arm64 Linux uses ubuntu-24.04-arm, while
             # macos-latest is Apple Silicon; macos-15-intel is native x64.
             case "$t" in
