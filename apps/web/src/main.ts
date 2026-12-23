@@ -1,6 +1,7 @@
 /** Browser entry for the Web client. */
 import '@deepseek-ai/dsh-client-ui-theme/brand-font.css'
 import { AppWebEntry, applyIndexInjections } from '@deepseek-ai/dsh-client-web'
+import { registerServiceWorker } from './register-service-worker.ts'
 
 interface DesktopBootGlobal {
   dshDesktopBoot?: {
@@ -9,10 +10,13 @@ interface DesktopBootGlobal {
   }
 }
 const desktop = (globalThis as DesktopBootGlobal).dshDesktopBoot
+const liveshareViewer = (globalThis as { __DSH_LIVESHARE_VIEWER__?: unknown }).__DSH_LIVESHARE_VIEWER__
 const reportFailure = (reason: unknown): void => {
   if (desktop === undefined) throw reason
   void desktop.failed(reason instanceof Error ? reason.message : String(reason)).catch(console.error)
 }
+
+if (desktop === undefined && liveshareViewer === undefined) registerServiceWorker()
 
 try {
   const el = document.getElementById('root')
