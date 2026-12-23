@@ -36,7 +36,9 @@ function platformManifests() {
 }
 
 function ciMatrix() {
-  const platforms = [...new Set(platformManifests().map(({ prebuilds }) => prebuilds.platform))].sort();
+  const platforms = [...new Set(platformManifests().map(({ prebuilds }) => prebuilds.platform))]
+    .filter((platform) => !(process.env.REPOSITORY_FORK === 'true' && platform.startsWith('darwin-')))
+    .sort();
   return {
     include: platforms.map((platform) => ({ platform, runner: runnerFor(platform) })),
   };

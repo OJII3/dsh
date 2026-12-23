@@ -25,7 +25,9 @@ jobs:
   # Keep the complete inventories on the persistent runners. Only coverage
   # uses parallel partitions, with the same budget as a failover shard.
   serial-linux-selfhosted:
-    if: github.ref == 'refs/heads/master'
+    if: >-
+      github.ref == 'refs/heads/master'
+      && github.event.repository.fork == false
     name: serial / linux (self-hosted standby)
     runs-on: [self-hosted, linux, x64, vm-backup]
     steps:
@@ -81,7 +83,9 @@ jobs:
           job-index: ${{ strategy.job-index || 0 }}
 
   serial-windows:
-    if: github.ref == 'refs/heads/master'
+    if: >-
+      github.ref == 'refs/heads/master'
+      && github.event.repository.fork == false
     name: serial / windows (self-hosted standby)
     runs-on: [self-hosted, dsh-win-ci, windows]
     timeout-minutes: 120

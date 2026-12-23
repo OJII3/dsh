@@ -842,8 +842,9 @@ function providedExternalPlugin(
         order: 'pre',
         handler(source: string, importer: string | undefined) {
           if (!ids.has(source)) return null
-          if (importer !== undefined && owners.get(realModulePath(importer)) === source) return null
-          if (importer !== undefined) imported.set(importer, new Set(imported.get(importer)).add(source))
+          const importing = importer === undefined ? undefined : realModulePath(importer)
+          if (importing !== undefined && owners.get(importing) === source) return null
+          if (importing !== undefined) imported.set(importing, new Set(imported.get(importing)).add(source))
           return { id: source, external: true }
         },
       },
@@ -1531,7 +1532,7 @@ function clientConfig(
         if (provided !== undefined) {
           for (const { chunk: file, id: provide } of provided) {
             if (file === chunk.fileName) continue
-            const imports = chunk.moduleIds.some(module => providedExternal.imported.get(module)?.has(provide) === true)
+            const imports = chunk.moduleIds.some(module => providedExternal.imported.get(realModulePath(module))?.has(provide) === true)
             if (imports || isPackageEntry) required.add(file)
           }
         }

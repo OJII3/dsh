@@ -373,6 +373,8 @@ it.skipIf(process.platform === 'win32').each(companions)(
     `], {
       encoding: 'utf8',
       env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
         GITHUB_REPOSITORY: repository,
         GITHUB_REF_NAME: tag,
         GITHUB_STEP_SUMMARY: summary,
