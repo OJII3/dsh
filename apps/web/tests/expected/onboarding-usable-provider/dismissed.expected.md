@@ -30,6 +30,7 @@
       - option "cloudflare-workers-ai"
       - option "deepseek"
       - option "fireworks"
+      - option "fireworks-nexus"
       - option "github-copilot"
       - option "google"
       - option "google-vertex"
