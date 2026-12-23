@@ -1,4 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import type { Hash } from 'node:crypto'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -13,6 +15,7 @@ const STANDALONE_ERROR = 'apps/web is not a standalone application: bare Vite ca
   + 'From a repository checkout, run `pnpm dsh web`; an installed package uses `dsh web`. '
   + 'For client-plugin HMR, run `pnpm run dev:web`, which starts `dsh web` and the rebuild watchers together.'
 const DEFAULT_CLIENT_TITLE = 'DSH Local Build'
+const SERVICE_WORKER_VERSION_PLACEHOLDER = '__DSH_BUILD_VERSION__'
 
 /** Escape build-time text before placing it in the HTML title element. */
 function escapeHtmlText(value: string): string {
@@ -95,6 +98,60 @@ function emitPreviewPage(): Plugin {
   }
 }
 
+/** Digest the public directory files that the service worker's offline page references. */
+async function hashPublicDirectory(hash: Hash, root: string, relative = ''): Promise<void> {
+  const directory = relative === '' ? root : resolve(root, relative)
+  const entries = (await readdir(directory, { withFileTypes: true }))
+    .sort((left, right) => left.name.localeCompare(right.name))
+  for (const entry of entries) {
+    const path = relative === '' ? entry.name : `${relative}/${entry.name}`
+    if (entry.isDirectory()) {
+      await hashPublicDirectory(hash, root, path)
+      continue
+    }
+    if (!entry.isFile()) continue
+    hash.update(path)
+    hash.update(await readFile(resolve(root, path)))
+  }
+}
+
+/**
+ * Emit sw.js with a build-specific cache version. Each build activates a fresh
+ * cache and removes the previous one; the authenticated index and dynamic
+ * resources never enter the cache.
+ */
+function emitServiceWorker(): Plugin {
+  let write = true
+  let outputDirectory = ''
+  let version: string | undefined
+  return {
+    name: 'dsh-emit-service-worker',
+    configResolved(config) {
+      write = config.build.write
+      outputDirectory = resolve(config.root, config.build.outDir)
+    },
+    async generateBundle(_options, bundle) {
+      const hash = createHash('sha256')
+      const items = Object.values(bundle).sort((left, right) => left.fileName.localeCompare(right.fileName))
+      for (const item of items) {
+        hash.update(item.fileName)
+        hash.update(item.type === 'chunk' ? item.code : item.source)
+      }
+      await hashPublicDirectory(hash, src('./public'))
+      version = hash.digest('hex').slice(0, 12)
+    },
+    async closeBundle() {
+      if (!write || version === undefined) return
+      const template = await readFile(src('./src/service-worker.js'), 'utf8')
+      if (!template.includes(SERVICE_WORKER_VERSION_PLACEHOLDER)) {
+        throw new Error('vite: service worker template lost its version placeholder')
+      }
+      const code = template.replaceAll(SERVICE_WORKER_VERSION_PLACEHOLDER, version)
+      await writeFile(resolve(outputDirectory, 'sw.js'), code)
+    },
+  }
+}
+
 /**
  * Vendor-chunk membership, by exact npm package name — the heavy render
  * families (math, highlight, markdown) that change only on dependency bumps.
@@ -168,6 +225,7 @@ export default defineConfig({
     // Client row; a `react` or `react-dom` import anywhere in the shell graph
     // fails the build.
     rejectStandaloneServe(), clientDocumentTitle(), brandFontLicense(), katexWoff2Fonts(), rejectShellReact(), emitPreviewPage(),
+    emitServiceWorker(),
     productWebBundleIsolation(src('../..'), src('.')),
   ],
   build: {

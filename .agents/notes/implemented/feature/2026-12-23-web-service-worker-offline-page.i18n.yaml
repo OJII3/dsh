@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-23-web-service-worker-offline-page.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-12-23-web-service-worker-offline-page.md
+/agent-note-web-service-worker-and-offline-page:
+  en: 8e0d17cf619a74be
+  zh: 81735934d3c2efb3
+/agent-note-web-service-worker-and-offline-page/problem:
+  en: 706aa6d4077c9eb7
+  zh: de074b527e2ac1fe
+/agent-note-web-service-worker-and-offline-page/decision:
+  en: 166a12334c5d7466
+  zh: eee084f8a9c0fca9
+/agent-note-web-service-worker-and-offline-page/alternatives-considered:
+  en: a69562dd3f31373e
+  zh: 1eae4e0eda44b833
+/agent-note-web-service-worker-and-offline-page/consequences:
+  en: 8eed15037fcd4864
+  zh: ec5799f0b58b8bcf

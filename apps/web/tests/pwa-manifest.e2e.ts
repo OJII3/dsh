@@ -94,6 +94,18 @@ it('ships install metadata with the built web application', async () => {
   })
 })
 
+it('ships the service worker and offline page with a build-specific cache version', async () => {
+  const worker = await readFile(join(DIST_ROOT, 'sw.js'), 'utf8')
+  expect(worker).not.toContain('__DSH_BUILD_VERSION__')
+  expect(worker).toMatch(/const VERSION = '[0-9a-f]{12}'/)
+  expect(worker).toContain("const CACHE_PREFIX = 'dsh-web-shell-'")
+  expect(worker).toContain("new URL('./offline.html', self.location.href)")
+  expect(worker).toContain("startsWith('assets/')")
+  const offline = await readFile(join(DIST_ROOT, 'offline.html'), 'utf8')
+  expect(offline).toContain('id="retry"')
+  expect(offline).toContain("locale === 'zh' ? 'zh-CN' : locale")
+})
+
 it('decodes every generated and shipped icon with full artwork and its intended corner treatment', async () => {
   const browser = await chromium.launch({ headless: true })
   try {
