@@ -1088,23 +1088,31 @@ describe('CI workflow', () => {
     ])
     const wine = workflowJob(master, 'windows')
     if (typeof wine.if !== 'string') throw new TypeError('Wine must define a trigger condition')
-    for (const [event, ref, suite, expected] of [
-      ['push', 'refs/heads/master', '', true],
-      ['push', 'refs/heads/topic', '', false],
-      ['pull_request', 'refs/pull/42/merge', 'wine', false],
-      ['workflow_dispatch', 'refs/heads/topic', 'wine', true],
-      ['workflow_dispatch', 'refs/tags/dsh-v0.2.2-alpha.2', 'wine', true],
-      ['workflow_dispatch', 'refs/heads/topic', 'ssh-helper', false],
-      ['workflow_dispatch', 'refs/heads/topic', 'larger-runner-benchmark', false],
-      ['workflow_dispatch', 'refs/heads/topic', 'consolidated-runner-benchmark', false],
+    for (const [event, ref, suite, fork, expected] of [
+      ['push', 'refs/heads/master', '', false, true],
+      ['push', 'refs/heads/master', '', true, false],
+      ['push', 'refs/heads/topic', '', false, false],
+      ['pull_request', 'refs/pull/42/merge', 'wine', false, false],
+      ['workflow_dispatch', 'refs/heads/topic', 'wine', false, true],
+      ['workflow_dispatch', 'refs/heads/topic', 'wine', true, false],
+      ['workflow_dispatch', 'refs/tags/dsh-v0.2.2-alpha.2', 'wine', false, true],
+      ['workflow_dispatch', 'refs/heads/topic', 'ssh-helper', false, false],
+      ['workflow_dispatch', 'refs/heads/topic', 'larger-runner-benchmark', false, false],
+      ['workflow_dispatch', 'refs/heads/topic', 'consolidated-runner-benchmark', false, false],
     ] as const) {
-      expect(runInNewContext(wine.if, { github: { event_name: event, ref }, inputs: { suite } }, { timeout: 1000 })).toBe(expected)
+      expect(runInNewContext(wine.if, {
+        github: { event_name: event, ref, event: { repository: { fork } } },
+        inputs: { suite },
+      }, { timeout: 1000 })).toBe(expected)
     }
     const enabled = Object.entries(master.jobs).filter(([, job]) => {
       if (!isRecord(job)) throw new TypeError('CI master jobs must be objects')
       if (typeof job.if === 'boolean') return job.if
       if (typeof job.if !== 'string') throw new TypeError('CI master jobs must define trigger conditions')
-      return runInNewContext(job.if, { github: { event_name: 'workflow_dispatch', ref: 'refs/heads/topic' }, inputs: { suite: 'wine' } }, { timeout: 1000 }) === true
+      return runInNewContext(job.if, {
+        github: { event_name: 'workflow_dispatch', ref: 'refs/heads/topic', event: { repository: { fork: false } } },
+        inputs: { suite: 'wine' },
+      }, { timeout: 1000 }) === true
     }).map(([name]) => name)
     expect(enabled).toEqual(['windows'])
   })
