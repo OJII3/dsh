@@ -44,6 +44,19 @@ let
           exec ${lib.escapeShellArgs execArgs}
         ''
       );
+
+  servicePath = lib.concatStringsSep ":" [
+    "${config.home.profileDirectory}/bin"
+    "/nix/var/nix/profiles/default/bin"
+    "${lib.getBin pkgs.nix}/bin"
+    "/run/current-system/sw/bin"
+    "/usr/local/sbin"
+    "/usr/local/bin"
+    "/usr/sbin"
+    "/usr/bin"
+    "/sbin"
+    "/bin"
+  ];
 in
 {
   options = {
@@ -135,6 +148,7 @@ in
           WorkingDirectory = service.workingDirectory;
           Environment = [
             "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+            "PATH=${servicePath}"
           ]
           ++ lib.mapAttrsToList (name: value: "${name}=${value}") service.environment;
           ExecStart = execStart;
