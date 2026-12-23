@@ -682,6 +682,11 @@ function matchesSpecifier(patterns: readonly RegExp[], specifier: string): boole
   return patterns.some(pattern => pattern.test(specifier))
 }
 
+/** Resolve a module path to its real file identity; virtual or missing ids keep their resolved spelling. */
+function canonicalModulePath(file: string): string {
+  return existsSync(file) ? realpathSync(file) : resolvePath(file)
+}
+
 /** One module id a package provides, with the file that re-exports it and the chunk that file becomes. */
 interface ProvidedModule {
   /** Module id consumer bundles request. */
@@ -812,8 +817,8 @@ function providedExternalPlugin(
     // Either half of the same file provides: the source the entry names, or its `lib/types` counterpart, which the
     // artifact pass bundles and every importer sees.
     for (const { id: provide, input, file } of provided) {
-      owners.set(resolvePath(packageDir, file), provide)
-      owners.set(resolvePath(packageDir, input), provide)
+      owners.set(canonicalModulePath(resolvePath(packageDir, file)), provide)
+      owners.set(canonicalModulePath(resolvePath(packageDir, input)), provide)
     }
   }
   /** Provided ids each module imports, keyed by module id. */
@@ -828,8 +833,9 @@ function providedExternalPlugin(
         order: 'pre',
         handler(source: string, importer: string | undefined) {
           if (!ids.has(source)) return null
-          if (importer !== undefined && owners.get(resolvePath(importer)) === source) return null
-          if (importer !== undefined) imported.set(importer, new Set(imported.get(importer)).add(source))
+          const importing = importer === undefined ? undefined : canonicalModulePath(importer)
+          if (importing !== undefined && owners.get(importing) === source) return null
+          if (importing !== undefined) imported.set(importing, new Set(imported.get(importing)).add(source))
           return { id: source, external: true }
         },
       },
@@ -1517,7 +1523,7 @@ function clientConfig(
         if (provided !== undefined) {
           for (const { chunk: file, id: provide } of provided) {
             if (file === chunk.fileName) continue
-            const imports = chunk.moduleIds.some(module => providedExternal.imported.get(module)?.has(provide) === true)
+            const imports = chunk.moduleIds.some(module => providedExternal.imported.get(canonicalModulePath(module))?.has(provide) === true)
             if (imports || isPackageEntry) required.add(file)
           }
         }

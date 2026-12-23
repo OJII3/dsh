@@ -259,7 +259,14 @@ it.skipIf(process.platform === 'win32').each(companions)(
       ${step.run}
     `], {
       encoding: 'utf8',
-      env: { GITHUB_REPOSITORY: repository, GITHUB_REF_NAME: tag, GITHUB_STEP_SUMMARY: summary, MOCK_RUN_URL: mockUrl },
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_REF_NAME: tag,
+        GITHUB_STEP_SUMMARY: summary,
+        MOCK_RUN_URL: mockUrl,
+      },
     })
     const success = run(url)
     expect(success.error).toBeUndefined()
