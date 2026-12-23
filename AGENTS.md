@@ -37,7 +37,7 @@ Authoritative package-group map and release/experimental classification: [packag
 
 Use `nix develop` for development; the flake devShell provides Node.js and pnpm.
 
-Always commit changes before finishing. This repository uses trunk-based development: push directly to `master`.
+Always commit changes before finishing. This repository uses trunk-based development: push directly to `master` and confirm CI on `master`.
 
 ```sh
 pnpm install            # install workspace deps (Node floor: package.json, docs/development.md)
