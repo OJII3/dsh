@@ -1,11 +1,11 @@
 ---
 name: dsh-pre-push-checks
-description: Use before pushing, force-pushing, marking ready for review, or claiming checks pass on a deepseek-harness branch, and immediately after gh stack sync publishes rewritten branches, to select the smallest tests and checks that cover the outgoing or just-published diff without reflexively running the full repository suite.
+description: Use before pushing on a deepseek-harness checkout, or when claiming checks pass, to select the smallest tests and checks that cover the outgoing diff without reflexively running the full repository suite.
 ---
 
 # DSH Pre-Push Checks
 
-Use this skill to run relevant local evidence once before a `deepseek-harness` push. The sole ordering exception is `gh stack sync`, which may publish a cascading rebase before the rewritten layers can be validated; validate them immediately afterward and do not merge until the evidence passes. Git hooks are intentionally narrow: pre-commit fixes staged lint, checks staged whitespace, and guards vendored-source metadata; pre-push runs only the incremental repository typecheck. CI owns exhaustive coverage and the platform matrix.
+Use this skill to run relevant local evidence once before a `deepseek-harness` push. For a direct trunk push, the base is `origin/master`; the sole ordering exception for PR stacks is `gh stack sync`, which may publish a cascading rebase before the rewritten layers can be validated, so validate them immediately afterward and do not merge until the evidence passes. Git hooks are intentionally narrow: pre-commit fixes staged lint, checks staged whitespace, and guards vendored-source metadata; pre-push runs only the incremental repository typecheck. CI owns exhaustive coverage and the platform matrix.
 
 ## Inspect the outgoing change
 
@@ -16,13 +16,13 @@ git status --short --branch
 git rev-parse --show-toplevel
 ```
 
-2. Verify the live PR base or stack parent, fetch that ref, and inspect the complete scope against it.
+2. Verify the base ref: `origin/master` for a direct trunk push, or the live PR base or stack parent for a PR branch. Fetch that ref and inspect the complete scope against it.
 
 ```sh
 pnpm --silent run change-scope --base <verified-base-ref>
 ```
 
-The command never guesses or fetches a base. Supply the ref verified from current remote or stack state; use `--head <ref>` when inspecting a commit other than `HEAD`. Its versioned JSON records committed paths relative to the resolved merge base, while staged, unstaged, and untracked paths describe the current worktree. After merging a changed base, rerun the report, reassess which behavior the combined scope can affect, and rerun only checks invalidated by the merge.
+The command never guesses or fetches a base. Supply the ref verified from current remote or stack state; use `--head <ref>` when inspecting a commit other than `HEAD`. Its versioned JSON records committed paths relative to the resolved merge base, while staged, unstaged, and untracked paths describe the current worktree. After updating the base, rerun the report, reassess which behavior the combined scope can affect, and rerun only checks invalidated by the base update.
 
 ## Select relevant evidence
 
@@ -81,7 +81,7 @@ Run the complete local approximation only when the user explicitly requests it, 
 
 ## Protect history-rewriting pushes
 
-Rebase is the default refresh for standalone and stacked PR branches, including after review; the root [AGENTS.md](../../../AGENTS.md) owns that choice and its rerere setting. Before a standalone history rewrite, fetch the current remote branch and record its exact OID; publish with `--force-with-lease=<branch>:<observed-oid>` so a concurrent update aborts the push. `gh stack push` and `gh stack sync` supply lease protection for their managed branches. Raw `--force` is never allowed.
+Never rewrite or force-push published `master` history; use normal pushes. Rebase is the default refresh for standalone and stacked PR branches, including after review; the root [AGENTS.md](../../../AGENTS.md) owns that choice and its rerere setting. Before a standalone history rewrite, fetch the current remote branch and record its exact OID; publish with `--force-with-lease=<branch>:<observed-oid>` so a concurrent update aborts the push. `gh stack push` and `gh stack sync` supply lease protection for their managed branches. Raw `--force` is never allowed.
 
 After any rewritten push, fetch the live heads again and re-audit unresolved review threads, approvals, mergeability, and checks. Commit hashes and inline-comment anchors from before the rewrite are not current evidence.
 
@@ -98,7 +98,7 @@ If post-sync evidence fails, leave the lease-protected published heads in place,
 
 ## Handle failures
 
-If a relevant check fails before an ordinary push, stop and fix or explain the blocker. Do not push and hope CI differs. For the post-sync exception, block the merge and follow the repair procedure above.
+If a relevant check fails before a push, stop and fix or explain the blocker. Do not push and hope CI differs. For the post-sync exception, block the merge and follow the repair procedure above.
 
 If a failure looks environment-specific, prove it:
 
@@ -108,6 +108,27 @@ If a failure looks environment-specific, prove it:
 - Bypass a local hook only when the user explicitly asks or agrees, and report exactly what failed and why CI is expected to differ.
 
 ## Push procedure
+
+### Trunk pushes
+
+1. Run the selected relevant checks once.
+2. Commit normally and inspect any files changed by the pre-commit fixer before continuing.
+3. Push normally so the incremental typecheck hook runs.
+4. Verify the remote ref matches local `HEAD`.
+
+```sh
+git rev-parse HEAD origin/master
+```
+
+Inspect CI on `master` after the push:
+
+```sh
+gh run list --branch master --limit 5
+```
+
+Report pending checks as pending. Inspect failures before attributing them to the push or the environment. Only workflows triggered by `master` pushes report here; the pull-request-only workflows do not run for direct pushes.
+
+### PR branch pushes
 
 For ordinary and standalone rebase pushes:
 
