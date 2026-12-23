@@ -40,8 +40,39 @@ function inertProps(inert: boolean): object {
 }
 
 /** Center column grid item (session-body building block). */
-function CenterColumn(props: { children?: ReactNode; inert: boolean }) {
-  return <div className={css.centerCol} {...inertProps(props.inert)}>{props.children}</div>
+function CenterColumn(props: {
+  children?: ReactNode
+  inert: boolean
+  onTouchStart: React.TouchEventHandler<HTMLDivElement>
+  onTouchEnd: React.TouchEventHandler<HTMLDivElement>
+  onTouchCancel: React.TouchEventHandler<HTMLDivElement>
+}) {
+  return <div
+    className={css.centerCol}
+    {...inertProps(props.inert)}
+    onTouchStart={props.onTouchStart}
+    onTouchEnd={props.onTouchEnd}
+    onTouchCancel={props.onTouchCancel}
+  >{props.children}</div>
+}
+
+/** Minimum horizontal touch travel that expands the collapsed sidebar. */
+const SWIPE_OPEN_DISTANCE = 60
+
+/**
+ * Whether a rightward touch that begins inside a horizontally scrolled element
+ * should pan that element instead of opening the sidebar.
+ */
+function rightSwipePansScroll(target: EventTarget | null, boundary: HTMLElement | null): boolean {
+  let node = target instanceof Element ? target : null
+  while (node !== null && node !== boundary) {
+    if (node.scrollLeft > 0 && node.scrollWidth > node.clientWidth) {
+      const overflowX = getComputedStyle(node).overflowX
+      if (overflowX === 'auto' || overflowX === 'scroll') return true
+    }
+    node = node.parentElement
+  }
+  return false
 }
 
 /** Subscribe to the main key without subscribing the column frame to each panel id. */
@@ -262,6 +293,26 @@ export function AppFrame({
   const onRightbarDrag = useCallback((dx: number) => {
     actions.setRightbar(rightbarBase.current - dx)
   }, [actions])
+  const swipeOpen = sidebarOccupied && sidebarCollapsed
+  const swipeStart = useRef<{ identifier: number; x: number; y: number } | null>(null)
+  const onCenterTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    if (!swipeOpen || swipeStart.current !== null || event.touches.length > 1) return
+    const touch = event.changedTouches[0]
+    if (touch === undefined) return
+    if (rightSwipePansScroll(event.target, event.currentTarget)) return
+    swipeStart.current = { identifier: touch.identifier, x: touch.clientX, y: touch.clientY }
+  }, [swipeOpen])
+  const onCenterTouchEnd = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    const start = swipeStart.current
+    if (start === null) return
+    swipeStart.current = null
+    const touch = Array.from(event.changedTouches).find(candidate => candidate.identifier === start.identifier)
+    if (!swipeOpen || touch === undefined) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (dx >= SWIPE_OPEN_DISTANCE && dx > Math.abs(dy)) actions.toggleSidebar()
+  }, [actions, swipeOpen])
+  const onCenterTouchCancel = useCallback(() => { swipeStart.current = null }, [])
   const productTitle = process.env.DSH_CLIENT_TITLE ?? t('brand.localBuild')
   // The rendered template lets the grid solve the squeeze natively: the centre
   // declares its protected minimum and the right column bids up to the clamped
@@ -323,7 +374,12 @@ export function AppFrame({
         {sidebar}
       </div>
       <>
-        <CenterColumn inert={drawerOpen}>{main}</CenterColumn>
+        <CenterColumn
+          inert={drawerOpen}
+          onTouchStart={onCenterTouchStart}
+          onTouchEnd={onCenterTouchEnd}
+          onTouchCancel={onCenterTouchCancel}
+        >{main}</CenterColumn>
         <RightbarColumn inert={drawerOpen}>
           {renderSlot('rightbar', { width: normal.rightbar, viewportWidth: viewport, canShow: normal.rightbar > 0 })}
         </RightbarColumn>
