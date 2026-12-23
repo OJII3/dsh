@@ -112,6 +112,11 @@ describe('isTrustedApiRequest', () => {
       'sec-fetch-dest': 'document',
     }
     expect(isTrustedApiRequest({ method: 'GET', headers: navigation }, ['harness.internal'])).toBe(true)
+    // A service worker forwarding the top-level navigation reaches the Host with an empty destination.
+    expect(isTrustedApiRequest({
+      method: 'GET',
+      headers: { ...navigation, 'sec-fetch-dest': 'empty' },
+    }, ['harness.internal'])).toBe(true)
     expect(isTrustedApiRequest({ method: 'POST', headers: navigation }, ['harness.internal'])).toBe(false)
     expect(isTrustedApiRequest({ method: 'GET', headers: { ...navigation, 'sec-fetch-mode': 'cors' } }, ['harness.internal'])).toBe(false)
     expect(isTrustedApiRequest({ method: 'GET', headers: { ...navigation, 'sec-fetch-dest': 'iframe' } }, ['harness.internal'])).toBe(false)

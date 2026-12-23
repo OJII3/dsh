@@ -4,7 +4,9 @@
  * The build substitutes its version placeholder with a digest of the emitted
  * shell, so a new build activates a fresh cache and removes the previous one. The
  * authenticated index and every API or plugin request stay network-only; only
- * content-hashed Vite assets and the offline page are cached.
+ * content-hashed Vite assets and the offline page are cached. Only top-level
+ * document navigations use the offline fallback; frame navigations keep the
+ * browser's request so the Host still sees their navigation destination.
  */
 const VERSION = '__DSH_BUILD_VERSION__'
 const CACHE_PREFIX = 'dsh-web-shell-'
@@ -37,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   const scope = new URL(self.registration.scope)
   if (!url.pathname.startsWith(scope.pathname)) return
   if (request.mode === 'navigate') {
-    event.respondWith(handleNavigation(request))
+    if (request.destination === 'document') event.respondWith(handleNavigation(request))
     return
   }
   if (url.pathname.slice(scope.pathname.length).startsWith('assets/')) {
@@ -46,8 +48,10 @@ self.addEventListener('fetch', (event) => {
 })
 
 /**
- * Fetch the authenticated index normally and show the cached offline page only
- * when the Host cannot be reached.
+ * Forward the top-level navigation to the network and show the cached offline
+ * page only when the Host cannot be reached. Forwarding the navigation request
+ * preserves redirects and cookies; the Host accepts its cross-site navigation
+ * form when a service worker forwards it with an empty destination.
  * @param request - Navigation request.
  * @returns The network response, or the offline page when the network fails.
  */
