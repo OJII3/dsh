@@ -45,9 +45,6 @@
     },
     {
       "path": "../../api/settings-controller"
-    },
-    {
-      "path": "../product-analytics/tsconfig.client.json"
     }
   ]
 }

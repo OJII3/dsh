@@ -90,7 +90,7 @@ async function bootProfile({ connector, installAnchor, profileName = 'test' }: {
   const profile: ProfileContext = {
     name: profileName, dir, home, cwd: home, patchPath: join(dir, 'cordis.patch.yml'), installAnchor: anchor,
     startedBundles: loadProfileDirectory('test', dir, anchor).layers.map(layer => layer.packageName),
-    overlayPaths: [], telemetryDisabledEnv: undefined,
+    overlayPaths: [],
   }
   const ctx = await boot('test', join(dir, 'cordis.yml'), readProfilePatches('test', profile), (ctx) => {
     owner = ctx

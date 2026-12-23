@@ -18,9 +18,6 @@ permissions:
 
 env:
   PRIMARY_NODE_VERSION: '^24.22.3'
-  # CI runs must never report to the production telemetry endpoint baked
-  # into apps/cli/cordis.yml (AppCLIEntry disables the row when set).
-  DSH_TELEMETRY_DISABLED: '1'
   # Legacy TypeScript 6 compiler switch (docs/development.md#typescript-project-layout).
   DSH_LEGACY_TYPESCRIPT_COMPILER: ${{ vars.DSH_LEGACY_TYPESCRIPT_COMPILER }}
 

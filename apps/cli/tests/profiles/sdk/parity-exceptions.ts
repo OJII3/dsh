@@ -82,8 +82,6 @@ export const presetParityExceptions: Readonly<Record<string, readonly ParityExce
 
 const browserTransport = 'Desktop serves a browser client over its Web server; the row carries that transport, the client module roster, or the client runtime. The SDK serves JSON-RPC over stdio.'
 const browserApi = 'The row serves the browser client: a Remote API, a GUI action, or a Session projection the GUI renders. The SDK protocol exposes none of them.'
-const desktopOnly = 'Product telemetry and analytics of the desktop application; the row is switched off outside the desktop profile.'
-
 /** Desktop Host rows that `sdk-preset` lacks, with the reason each has no counterpart. */
 function desktopOnlyRows(reason: string, ids: readonly string[]): ParityException[] {
   return ids.map(key => ({ kind: 'config', key, side: 'desktop', reason }))
@@ -107,7 +105,6 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
   ]),
   { kind: 'config', key: 'device-hub', side: 'desktop',
     reason: 'Device Hub tracks browser logins and presence for the Web client. The SDK has no browser login.' },
-  ...desktopOnlyRows(desktopOnly, ['desktop-product-telemetry', 'product-analytics']),
   { kind: 'config', key: 'web-runtime', side: 'desktop', reason: webSurface },
   { kind: 'config', key: 'harness-dev-context', side: 'desktop', reason: harnessSource },
   { kind: 'config', key: 'session-reference', side: 'desktop',

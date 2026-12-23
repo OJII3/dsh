@@ -19,10 +19,6 @@ import LlmRuntime, { type ToolCallId, createUserMessage,
   userAgent,
 } from '@deepseek-ai/dsh-llm'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
-import { getOrCreateAnonymousUserId, type AnonymousUserId } from '@deepseek-ai/dsh-anonymous-user-id'
-import type { SessionId } from '@deepseek-ai/dsh-session'
-import DeepSeekLlmApiExtensionRegistry from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
-import type { PreparedDeepSeekLlmApiExtensions } from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
 import * as LlmDeepSeek from '@deepseek-ai/dsh-llm-deepseek-api-key'
 import { DeepSeekAdapter, resolveAdapterOptions } from '@deepseek-ai/dsh-llm-deepseek'
 import DeepSeekAuth from '@deepseek-ai/dsh-deepseek-auth'
@@ -40,7 +36,6 @@ declare module '@deepseek-ai/dsh-llm/types' {
   }
 }
 
-const TEST_USER_ID = '00000000-0000-4000-8000-000000000001' as AnonymousUserId
 let testHome: string
 
 beforeEach(() => {
@@ -61,15 +56,9 @@ async function harness(baseURL: string, config: object = {}) {
   vi.stubEnv('DEEPSEEK_API_KEY', 'test-key')
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
-  await ctx.plugin(DeepSeekLlmApiExtensionRegistry)
   await ctx.plugin(DeepSeekAuth)
   await ctx.plugin(LlmDeepSeek, { baseURL, ...config })
   return ctx
-}
-
-/** Direct adapter over the plugin's real resolve step, with a static key. */
-function noExtensions(): Promise<PreparedDeepSeekLlmApiExtensions> {
-  return Promise.resolve({ fields: {}, accept: () => Promise.resolve() })
 }
 
 /** Direct adapter over the plugin's real resolve step, with a static key. */
@@ -82,10 +71,8 @@ function adapterOf(
   return new DeepSeekAdapter({
     options: () => resolveAdapterOptions({ ...rest }),
     resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': apiKey ?? 'k' } }),
-    resolveUserId: () => TEST_USER_ID,
     resolveAttachments: () => attachments,
     ...files === undefined ? {} : { resolveFiles: () => files },
-    prepareExtensions: noExtensions,
   })
 }
 
@@ -212,12 +199,10 @@ describe('request image target', () => {
     const adapter = new DeepSeekAdapter({
       options: () => resolveAdapterOptions({ models: [{ id: 'vision', inputModalities: ['text', 'image'] }] }),
       resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'k' } }),
-      resolveUserId: () => TEST_USER_ID,
       resolveAttachments: () => attachments,
       resolveImageAccess: (store, ref) => (store === attachments && ref === imageRef
         ? { readonlyPath: '/world/img.png' }
         : undefined),
-      prepareExtensions: noExtensions,
     })
     const priced = adapter.imageRequestPricing('deepseek-official', 'vision')?.priceImages([{ type: 'image', attachment: imageRef }])
     expect(priced?.[0]?.text).toContain('/world/img.png')
@@ -225,87 +210,6 @@ describe('request image target', () => {
 })
 
 describe('DeepSeekAdapter against a mock server', () => {
-  it('merges prepared extension fields and accepts them once after HTTP 2xx', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const accept = vi.fn()
-    const prepareExtensions = vi.fn(async () => ({
-      fields: { dsh_test: { version: 1 } },
-      accept: async () => { accept() },
-    }))
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ baseURL: server.url }),
-      resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'k' } }),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: prepareExtensions as never,
-    })
-
-    await drain(adapter.stream({ provider: 'deepseek-official', model: 'm', messages: [], sessionId: brandString<SessionId>('s') }))
-    expect(server.requests[0]).toMatchObject({ dsh_test: { version: 1 } })
-    expect(prepareExtensions).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's' }))
-    expect(accept).toHaveBeenCalledOnce()
-  })
-
-  it('fails before fetch on extension preparation or base-field collision', async () => {
-    const server = await mockServer([])
-    const base = {
-      options: () => resolveAdapterOptions({ baseURL: server.url }),
-      resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'k' } }),
-      resolveUserId: () => TEST_USER_ID,
-    }
-    const failed = new DeepSeekAdapter({
-      ...base,
-      prepareExtensions: () => Promise.reject(new Error('metadata unavailable')),
-    })
-    await expect(drain(failed.stream({ provider: 'deepseek-official', model: 'm', messages: [] })))
-      .rejects.toMatchObject({
-        code: 'REQUEST_EXTENSION',
-        message: 'DeepSeek request extension preparation failed: metadata unavailable',
-      })
-
-    const collision = new DeepSeekAdapter({
-      ...base,
-      prepareExtensions: (() => Promise.resolve({ fields: { model: 'replacement' }, accept: () => Promise.resolve() })) as never,
-    })
-    await expect(drain(collision.stream({ provider: 'deepseek-official', model: 'm', messages: [] })))
-      .rejects.toMatchObject({ code: 'REQUEST_EXTENSION' })
-    expect(server.requests).toHaveLength(0)
-  })
-
-  it('passes cancellation into extension preparation and aborts before fetch', async () => {
-    const server = await mockServer([])
-    const controller = new AbortController()
-    const started = Promise.withResolvers<undefined>()
-    let signalSeen: AbortSignal | undefined
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ baseURL: server.url }),
-      resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'k' } }),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: ((request: { signal: AbortSignal }) => {
-        signalSeen = request.signal
-        started.resolve(undefined)
-        if (request.signal === undefined) return new Promise(() => {})
-        return new Promise((_resolve, reject) => {
-          request.signal.addEventListener('abort', () => {
-            const reason: unknown = request.signal.reason
-            reject(reason instanceof Error ? reason : new Error('extension preparation aborted', { cause: reason }))
-          }, { once: true })
-        })
-      }) as never,
-    })
-
-    const pending = drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'm',
-      messages: [],
-      signal: controller.signal,
-    }))
-    await started.promise
-    expect(signalSeen).toBeInstanceOf(AbortSignal)
-    controller.abort()
-    await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
-    expect(server.requests).toHaveLength(0)
-  })
-
   it('passes cancellation through an outstanding fetch', async () => {
     const controller = new AbortController()
     const started = Promise.withResolvers<undefined>()
@@ -335,47 +239,6 @@ describe('DeepSeekAdapter against a mock server', () => {
     }
   })
 
-  it('does not accept extensions on non-2xx and does accept before a later stream failure', async () => {
-    const server = await mockServer([
-      { kind: 'http-error', status: 500, body: '{}' },
-      { kind: 'close-early', events: textEvents.slice(0, 3) },
-    ])
-    const accept = vi.fn()
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ baseURL: server.url }),
-      resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'k' } }),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: () => Promise.resolve({ fields: { dsh_test: 1 }, accept: async () => { accept() } }) as never,
-    })
-    const request = { provider: 'deepseek-official', model: 'm', messages: [] }
-
-    await expect(drain(adapter.stream(request))).rejects.toMatchObject({ code: 'SERVER' })
-    expect(accept).not.toHaveBeenCalled()
-    await expect(drain(adapter.stream(request))).rejects.toBeDefined()
-    expect(accept).toHaveBeenCalledOnce()
-  })
-
-  it('reports a post-2xx extension acceptance failure and continues the stream', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }, { kind: 'sse', events: textEvents }])
-    const failure = new Error('watermark append failed')
-    const unaccepted = vi.fn()
-    const base = {
-      options: () => resolveAdapterOptions({ baseURL: server.url }),
-      resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'k' } }),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: () => Promise.resolve({
-        fields: { dsh_test: 1 },
-        accept: () => Promise.reject(failure),
-      }) as never,
-    }
-    const request = { provider: 'deepseek-official', model: 'm', messages: [] }
-
-    await expect(drain(new DeepSeekAdapter({ ...base, onExtensionsUnaccepted: unaccepted }).stream(request))).resolves.toBeUndefined()
-    expect(unaccepted).toHaveBeenCalledWith({ provider: 'deepseek-official', model: 'm', error: failure })
-    await expect(drain(new DeepSeekAdapter(base).stream(request))).resolves.toBeUndefined()
-    expect(server.requests).toHaveLength(2)
-  })
-
   it('streams a text generation end to end through the assembler', async () => {
     const server = await mockServer([{ kind: 'sse', events: textEvents }])
     const ctx = await harness(server.url)
@@ -398,11 +261,11 @@ describe('DeepSeekAdapter against a mock server', () => {
       output_config: { effort: 'high' },
       stream: true,
     })
-    // App attribution and DeepSeek request identity are independent wire facts.
+    // App attribution stays on every provider request.
     expect(server.headers[0]?.['user-agent']).toBe(userAgent())
     expect(server.headers[0]).not.toHaveProperty('x-client-platform')
     expect(server.headers[0]).not.toHaveProperty('x-client-version')
-    expect(server.headers[0]?.['x-deepseek-harness-user-id']).toBe(getOrCreateAnonymousUserId())
+    expect(server.headers[0]).not.toHaveProperty('x-deepseek-harness-user-id')
     expect(server.headers[0]).not.toHaveProperty('x-deepseek-harness-session-id')
     expect(server.headers[0]).not.toHaveProperty('http-referer')
     expect(server.headers[0]).not.toHaveProperty('x-openrouter-title')
@@ -800,7 +663,6 @@ describe('DeepSeekAdapter against a mock server', () => {
       { messages: [{ content: [expect.objectContaining({ type: 'text' }), { type: 'image', source: { type: 'file', file_id: 'file-api-1' } }] }] },
       { messages: [{ content: [expect.objectContaining({ type: 'text' }), { type: 'image', source: { type: 'file', file_id: 'file-api-1' } }] }] },
     ])
-    expect(server.headers[1]?.['x-deepseek-harness-compact']).toBe('1')
   })
 
   it('explains a provider rejection of a normalized image and retains the raw response as cause', async () => {
@@ -1176,9 +1038,7 @@ describe('DeepSeekAdapter against a mock server', () => {
       const adapter = new DeepSeekAdapter({
         options: () => resolveAdapterOptions({ baseURL: server.url }),
         resolveAuth,
-        resolveUserId: () => TEST_USER_ID,
         resolveAttachments,
-        prepareExtensions: noExtensions,
       })
 
       await expect(drain(adapter.stream({
@@ -1204,8 +1064,6 @@ describe('DeepSeekAdapter against a mock server', () => {
         models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
       }),
       resolveAuth,
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: noExtensions,
     })
 
     await expect(drain(adapter.stream({
@@ -1236,39 +1094,6 @@ describe('DeepSeekAdapter against a mock server', () => {
       kinds.push(chunk.type)
     }
     expect(kinds).toEqual(['block-start', 'text-delta', 'block-end', 'usage', 'finish'])
-  })
-
-  it('forwards the harness user and session ids for host-side trajectory routing', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const ctx = await harness(server.url)
-
-    await assemble(ctx, {
-      model: 'deepseek-v4-flash',
-      messages: [createUserMessage({
-        content: [{ type: 'text', text: 'hi' }],
-        source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-v4-flash' },
-      })],
-      sessionId: brandString<SessionId>('child-session'),
-    })
-
-    expect(server.headers[0]?.['x-deepseek-harness-session-id']).toBe('child-session')
-    expect(server.headers[0]?.['x-deepseek-harness-user-id']).toBe(getOrCreateAnonymousUserId())
-  })
-
-  it('marks the auxiliary compaction call on the wire', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const ctx = await harness(server.url)
-
-    await assemble(ctx, {
-      model: 'deepseek-v4-flash',
-      messages: [createUserMessage({
-        content: [{ type: 'text', text: 'hi' }],
-        source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-v4-flash' },
-      })],
-      purpose: 'compaction',
-    })
-
-    expect(server.headers[0]?.['x-deepseek-harness-compact']).toBe('1')
   })
 
   it('switches dynamically from the configured low default through off to max', async () => {
@@ -2382,14 +2207,12 @@ describe('plugin registration and config', () => {
     const server = await mockServer([{ kind: 'sse', events: textEvents }])
     const options = vi.fn(() => resolveAdapterOptions({ baseURL: server.url }))
     const resolveAuth = vi.fn(() => Promise.resolve({ headers: { 'x-api-key': 'per-request-key' } }))
-    const resolveUserId = vi.fn(() => TEST_USER_ID)
-    const adapter = new DeepSeekAdapter({ options, resolveAuth, resolveUserId, prepareExtensions: noExtensions })
+    const adapter = new DeepSeekAdapter({ options, resolveAuth })
 
     for await (const _chunk of adapter.stream({ provider: 'deepseek-official', model: 'm', messages: [] })) { /* drain */ }
 
     expect(options).toHaveBeenCalledTimes(1)
     expect(resolveAuth).toHaveBeenCalledTimes(1)
-    expect(resolveUserId).toHaveBeenCalledTimes(1)
     expect(server.headers[0]?.['x-api-key']).toBe('per-request-key')
   })
 

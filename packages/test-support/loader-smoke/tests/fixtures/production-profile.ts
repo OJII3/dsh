@@ -97,13 +97,12 @@ export async function bootProductionProfile(options: ProductionProfileOptions): 
     name: options.profile, dir: profile.dir, patchPath: profile.patchPath, installAnchor,
     cwd: process.cwd(), home: process.env['DSH_HOME'] ?? join(homedir(), '.dsh'),
     startedBundles: profile.layers.map(layer => layer.packageName),
-    overlayPaths: options.overlayPaths, telemetryDisabledEnv: process.env['DSH_TELEMETRY_DISABLED'],
-    telemetryModeEnv: process.env['DSH_TELEMETRY_MODE'],
+    overlayPaths: options.overlayPaths,
   }
   return boot(
     options.binName,
     rootConfig,
-    readProfilePatches(options.binName, profileContext, profile, console.warn),
+    readProfilePatches(options.binName, profileContext, profile),
     async (ctx) => {
       ctx.provide('profileContext', profileContext)
       await ctx.plugin(PluginPackages, { resolution })

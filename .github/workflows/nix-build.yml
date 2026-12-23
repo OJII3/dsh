@@ -13,7 +13,6 @@ permissions:
   contents: read
 
 env:
-  DSH_TELEMETRY_DISABLED: '1'
   # Keep the Nix build's TypeScript compiler selection aligned with every other workflow.
   DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
 
