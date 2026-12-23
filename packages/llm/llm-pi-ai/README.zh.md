@@ -27,6 +27,8 @@ kind: "package-reference"
 
 当组合需要通过 pi-ai 的提供方目录、或通过 pi-ai 已安装目录未描述的网关路由模型请求时挂载本插件。`providers` 字典配置本条目自己的路由：每个键都是请求用 `GenerateOptions.provider` 选择的提供方路由名。需要添加路由而又不重写该字典的配置层，改为写一个[提供方条目](#add-a-route-from-another-composition-layer)。
 
+适配器还提供内置的 `fireworks-nexus` 路由，通过 OpenAI Chat Completions 提供 Fireworks Nexus 模型（`auto`、`accounts/fireworks/models/deepseek-v4p1-flash-1214` 和 `accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast`）。未配置凭据引用时，该路由读取 `FIREWORKS_NEXUS_API_KEY` 或 `FIREWORKS_API_KEY`；设置 `apiKeyEnv` 可选择其他引用。
+
 适配器接受 LLM 服务的[仅供请求使用的 user 输入](../llm/README.zh.md#use-this-package)，并可将其与持久历史混用。user 身份与来源不会进入 pi-ai 内容；assistant 回放元数据和工具调用关联仍由持久消息携带。
 
 ### 何时选择
@@ -197,6 +199,7 @@ Config 更新严格验证发生变化的 provider。初始加载将已存储的�
 | [`src/provider-row.ts`](src/provider-row.ts) | 提供方条目插件，以 `@deepseek-ai/dsh-llm-pi-ai/provider` 导出 |
 | [`src/config.ts`](src/config.ts) | Profile schema、解析与可服务性校验 |
 | [`src/catalog.ts`](src/catalog.ts) | 已安装目录集成与漂移门禁 |
+| [`src/local-providers.ts`](src/local-providers.ts) | 本适配器在 pi-ai 之外附带的 Fireworks Nexus 目录与认证 |
 | [`src/provider-data.ts`](src/provider-data.ts) | 配置界面使用的认证与端点生成数据 |
 | [`src/models.ts`](src/models.ts) | 基于 pi-ai 窄入口的 model collection、静态 provider 与 reasoning level |
 | [`src/provider.ts`](src/provider.ts) | 受支持协议表与提供方构建 |

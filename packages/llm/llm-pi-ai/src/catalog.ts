@@ -23,6 +23,7 @@ import type {
   Provider,
   ThinkingLevelMap,
 } from '@earendil-works/pi-ai'
+import { localProvider, localProviders } from './local-providers.ts'
 
 /**
  * Pricing for a model the installed catalog does not describe. The harness
@@ -203,7 +204,18 @@ function servesChat(provider: Provider): boolean {
  * @returns the catalog provider index, in catalog order.
  */
 function catalogProviders(): Map<string, Provider> {
-  providerIndex ??= new Map(builtinProviders().filter(servesChat).map(provider => [provider.id, provider]))
+  if (providerIndex === undefined) {
+    const providers: Array<[string, Provider]> = []
+    for (const provider of builtinProviders()) {
+      if (servesChat(provider)) providers.push([provider.id, provider])
+    }
+    for (const provider of localProviders()) {
+      if (providers.some(([id]) => id === provider.id)) continue
+      const index = providers.findIndex(([id]) => id === 'fireworks')
+      providers.splice(index === -1 ? providers.length : index + 1, 0, [provider.id, provider])
+    }
+    providerIndex = new Map(providers)
+  }
   return providerIndex
 }
 
@@ -233,8 +245,12 @@ export function catalogProviderIds(): readonly string[] {
  * @returns catalog models by id; empty for a route {@link catalogProvider} does not return.
  */
 export function catalogModels(provider: string): Map<string, Model<Api>> {
-  if (!catalogProviders().has(provider)) return new Map()
-  const models = getBuiltinModels(provider as BuiltinProvider) as Model<Api>[]
+  const installed = catalogProvider(provider)
+  if (installed === undefined) return new Map()
+  const local = localProvider(provider)
+  const models = local !== undefined && installed === local
+    ? local.getModels() as Model<Api>[]
+    : getBuiltinModels(provider as BuiltinProvider) as Model<Api>[]
   return new Map(models.map(model => [model.id, model]))
 }
 

@@ -27,6 +27,8 @@ English | [中文](README.zh.md)
 
 Mount this plugin when a composition routes model requests through pi-ai's provider catalogs or through gateways that pi-ai's installed catalog does not describe. The `providers` dictionary configures the routes of the row itself: each key is the provider route name a request selects with `GenerateOptions.provider`. A composition layer that adds a route without restating that dictionary writes a [provider row](#add-a-route-from-another-composition-layer) instead.
 
+The adapter also serves the built-in `fireworks-nexus` route for Fireworks Nexus models over OpenAI Chat Completions (`auto`, `accounts/fireworks/models/deepseek-v4p1-flash-1214`, and `accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast`). The route reads `FIREWORKS_NEXUS_API_KEY` or `FIREWORKS_API_KEY` when no credential reference is configured; setting `apiKeyEnv` selects a different reference.
+
 The adapter accepts the LLM service's [request-only user inputs](../llm/README.md#use-this-package) alongside durable history. User identity and attribution do not enter pi-ai content; assistant replay metadata and tool-call correlation remain attached to durable messages.
 
 ### When to choose it
@@ -197,6 +199,7 @@ This event covers inference calls with or without a Session id, including auxili
 | [`src/provider-row.ts`](src/provider-row.ts) | The provider row plugin, exported as `@deepseek-ai/dsh-llm-pi-ai/provider` |
 | [`src/config.ts`](src/config.ts) | Profile schema, resolution, and serviceability checks |
 | [`src/catalog.ts`](src/catalog.ts) | Installed-catalog integration and drift gates |
+| [`src/local-providers.ts`](src/local-providers.ts) | Fireworks Nexus catalog and auth that this adapter ships beside pi-ai |
 | [`src/provider-data.ts`](src/provider-data.ts) | Generated authentication and endpoint metadata for configuration surfaces |
 | [`src/models.ts`](src/models.ts) | Model collections, static providers, and reasoning levels over narrow pi-ai entry points |
 | [`src/provider.ts`](src/provider.ts) | The supported-protocol table and provider construction |
