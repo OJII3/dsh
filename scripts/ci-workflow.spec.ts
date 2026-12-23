@@ -820,7 +820,7 @@ describe('CI workflow', () => {
     expect(report?.run).toContain('::warning::')
     expect(report?.run).toContain('Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append')
 
-    expect(serialWindows.if).toBe("github.ref == 'refs/heads/master'")
+    expect(serialWindows.if).toBe("github.ref == 'refs/heads/master' && github.event.repository.fork == false")
     expect(serialWindows['runs-on']).toEqual(['self-hosted', 'dsh-win-ci', 'windows'])
     expect(serialWindows.name).toBe('serial / windows (self-hosted standby)')
     // Its store must share the ReFS workspace volume for clone; the install
@@ -1152,23 +1152,31 @@ describe('CI workflow', () => {
     ])
     const wine = workflowJob(master, 'windows')
     if (typeof wine.if !== 'string') throw new TypeError('Wine must define a trigger condition')
-    for (const [event, ref, suite, expected] of [
-      ['push', 'refs/heads/master', '', true],
-      ['push', 'refs/heads/topic', '', false],
-      ['pull_request', 'refs/pull/42/merge', 'wine', false],
-      ['workflow_dispatch', 'refs/heads/topic', 'wine', true],
-      ['workflow_dispatch', 'refs/tags/dsh-v0.2.2-alpha.2', 'wine', true],
-      ['workflow_dispatch', 'refs/heads/topic', 'ssh-helper', false],
-      ['workflow_dispatch', 'refs/heads/topic', 'larger-runner-benchmark', false],
-      ['workflow_dispatch', 'refs/heads/topic', 'consolidated-runner-benchmark', false],
+    for (const [event, ref, suite, fork, expected] of [
+      ['push', 'refs/heads/master', '', false, true],
+      ['push', 'refs/heads/master', '', true, false],
+      ['push', 'refs/heads/topic', '', false, false],
+      ['pull_request', 'refs/pull/42/merge', 'wine', false, false],
+      ['workflow_dispatch', 'refs/heads/topic', 'wine', false, true],
+      ['workflow_dispatch', 'refs/heads/topic', 'wine', true, false],
+      ['workflow_dispatch', 'refs/tags/dsh-v0.2.2-alpha.2', 'wine', false, true],
+      ['workflow_dispatch', 'refs/heads/topic', 'ssh-helper', false, false],
+      ['workflow_dispatch', 'refs/heads/topic', 'larger-runner-benchmark', false, false],
+      ['workflow_dispatch', 'refs/heads/topic', 'consolidated-runner-benchmark', false, false],
     ] as const) {
-      expect(runInNewContext(wine.if, { github: { event_name: event, ref }, inputs: { suite } }, { timeout: 1000 })).toBe(expected)
+      expect(runInNewContext(wine.if, {
+        github: { event_name: event, ref, event: { repository: { fork } } },
+        inputs: { suite },
+      }, { timeout: 1000 })).toBe(expected)
     }
     const enabled = Object.entries(master.jobs).filter(([, job]) => {
       if (!isRecord(job)) throw new TypeError('CI master jobs must be objects')
       if (typeof job.if === 'boolean') return job.if
       if (typeof job.if !== 'string') throw new TypeError('CI master jobs must define trigger conditions')
-      return runInNewContext(job.if, { github: { event_name: 'workflow_dispatch', ref: 'refs/heads/topic' }, inputs: { suite: 'wine' } }, { timeout: 1000 }) === true
+      return runInNewContext(job.if, {
+        github: { event_name: 'workflow_dispatch', ref: 'refs/heads/topic', event: { repository: { fork: false } } },
+        inputs: { suite: 'wine' },
+      }, { timeout: 1000 }) === true
     }).map(([name]) => name)
     expect(enabled).toEqual(['windows'])
   })
@@ -1180,11 +1188,14 @@ describe('CI workflow', () => {
     const active = Object.entries(workflow.jobs).filter(([, job]) => {
       if (!isRecord(job)) throw new TypeError('CI master jobs must be objects')
       if (typeof job.if !== 'string') return job.if !== false
-      return runInNewContext(job.if, { github: { event_name: 'push', ref: 'refs/heads/master' }, inputs: {} }, { timeout: 1000 }) === true
+      return runInNewContext(job.if, {
+        github: { event_name: 'push', ref: 'refs/heads/master', event: { repository: { fork: false } } },
+        inputs: {},
+      }, { timeout: 1000 }) === true
     })
     expect(active.map(([id]) => id).sort()).toEqual(['linux', 'native-windows', 'python', 'windows'])
     expect(workflowJob(workflow, 'python')).toEqual({
-      if: "github.event_name == 'push' && github.ref == 'refs/heads/master'",
+      if: "github.event_name == 'push' && github.ref == 'refs/heads/master' && github.event.repository.fork == false",
       uses: './.github/workflows/ci-python.yml',
       secrets: { DEEPSEEK_API_KEY_EXTERNAL: '${{ secrets.DEEPSEEK_API_KEY_EXTERNAL }}' },
     })
@@ -1196,7 +1207,7 @@ describe('CI workflow', () => {
     ] as const) {
       if (id !== 'python') {
         expect(workflowJob(workflow, id)).toEqual({
-          if: "github.event_name == 'push' && github.ref == 'refs/heads/master'",
+          if: "github.event_name == 'push' && github.ref == 'refs/heads/master' && github.event.repository.fork == false",
           uses: `./.github/workflows/${file}`,
         })
       }
@@ -1253,7 +1264,7 @@ describe('CI workflow', () => {
       ['serial-windows', ['self-hosted', 'dsh-win-ci', 'windows'], 'check:ci:windows-complete'],
     ] as const) {
       const job = workflowJob(standby, name)
-      expect(job.if).toBe("github.ref == 'refs/heads/master'")
+      expect(job.if).toBe("github.ref == 'refs/heads/master' && github.event.repository.fork == false")
       expect(job['runs-on']).toEqual(pool)
       expect(job.concurrency).toBeUndefined()
       expect(JSON.stringify(job)).not.toContain('github.event.before')

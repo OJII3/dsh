@@ -59,6 +59,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - id: matrix
+        env:
+          REPOSITORY_FORK: ${{ github.event.repository.fork }}
         run: echo "ci=$(node ./scripts/github-matrix.mjs ci)" >> "$GITHUB_OUTPUT"
 
   native:

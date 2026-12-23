@@ -42,21 +42,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Only the bwrap leg has a Blacksmith equivalent: the earlier
-          # migration dispatch runs measured that Blacksmith's Linux images do
-          # not enforce Landlock (the run-guard would turn the leg red) and
-          # its macOS image is unverified, so those legs stay on GitHub's
-          # images under every failover value — see
-          # .agents/notes/implemented/process/2026-07-26-ci-failover-runbook.md.
-          - os: ubuntu-latest
-            runner: bwrap
-          - os: ubuntu-24.04
-            runner: landlock
-          - os: ubuntu-24.04-arm
-            runner: landlock
-          - os: macos-latest
-            runner: seatbelt
+        # Only the bwrap leg has a Blacksmith equivalent: the earlier
+        # migration dispatch runs measured that Blacksmith's Linux images do
+        # not enforce Landlock (the run-guard would turn the leg red) and
+        # its macOS image is unverified, so those legs stay on GitHub's
+        # images under every failover value — see
+        # .agents/notes/implemented/process/2026-07-26-ci-failover-runbook.md.
+        include: >-
+          ${{ fromJSON(github.event.repository.fork
+            && '[{"os":"ubuntu-latest","runner":"bwrap"},{"os":"ubuntu-24.04","runner":"landlock"},{"os":"ubuntu-24.04-arm","runner":"landlock"}]'
+            || '[{"os":"ubuntu-latest","runner":"bwrap"},{"os":"ubuntu-24.04","runner":"landlock"},{"os":"ubuntu-24.04-arm","runner":"landlock"},{"os":"macos-latest","runner":"seatbelt"}]') }}
     name: sandbox e2e (${{ matrix.runner }}, ${{ matrix.os }})
     runs-on: >-
       ${{ matrix.runner == 'bwrap' && vars.DSH_CI_FAILOVER_LINUX == 'blacksmith'
@@ -141,6 +136,7 @@ jobs:
   # 20 on the slowest observed.
   unit-darwin:
     name: unit tests (darwin parity, macos-latest)
+    if: github.event.repository.fork == false
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
