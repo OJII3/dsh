@@ -1173,6 +1173,9 @@ describe('CI workflow', () => {
       .map(([name]) => name)
       .sort()
     expect(pushReachable).toEqual(['python-runtime', 'serial-linux-selfhosted', 'serial-windows', 'windows'])
+    expect(workflowJob(workflow, 'python-runtime').if).toBe(
+      "github.event_name == 'push' && github.ref == 'refs/heads/master' && github.event.repository.fork == false",
+    )
 
     // Manual benchmarks retain their bounded fan-out.
     for (const name of ['larger-runner-benchmark', 'consolidated-runner-benchmark']) {
