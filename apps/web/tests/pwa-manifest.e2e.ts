@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -63,7 +65,7 @@ function svgUrl(svg: string): string {
 it('ships install metadata with the built web application', async () => {
   const index = await readFile(join(DIST_ROOT, 'index.html'), 'utf8')
   expect(index).toContain('<meta name="viewport" content="width=device-width, initial-scale=1" />')
-  expect(index).toContain('<link rel="manifest" href="./manifest.webmanifest" />')
+  expect(index).toContain('<link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />')
   expect(index).toContain('<link rel="apple-touch-icon" href="./apple-touch-icon.png" />')
   expect(index).toContain('<meta name="mobile-web-app-capable" content="yes" />')
   expect(index).toContain('<meta name="apple-mobile-web-app-title" content="DSH" />')
@@ -104,6 +106,57 @@ it('ships the service worker and offline page with a build-specific cache versio
   const offline = await readFile(join(DIST_ROOT, 'offline.html'), 'utf8')
   expect(offline).toContain('id="retry"')
   expect(offline).toContain("locale === 'zh' ? 'zh-CN' : locale")
+})
+
+it('fetches the manifest with session credentials behind an authenticating proxy', async () => {
+  const files: Readonly<Record<string, { readonly contentType: string; readonly file: string }>> = {
+    '/': { contentType: 'text/html; charset=utf-8', file: 'index.html' },
+    '/manifest.webmanifest': { contentType: 'application/manifest+json', file: 'manifest.webmanifest' },
+  }
+  const server = createServer((request, response) => {
+    if (request.url === '/login') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      response.end('<!doctype html><title>Login</title>')
+      return
+    }
+    if (request.headers.cookie !== 'session=ok') {
+      response.writeHead(302, { location: '/login' })
+      response.end()
+      return
+    }
+    const entry = request.url === undefined ? undefined : files[request.url]
+    if (entry === undefined) {
+      response.writeHead(404)
+      response.end()
+      return
+    }
+    void readFile(join(DIST_ROOT, entry.file)).then((body) => {
+      response.writeHead(200, { 'content-type': entry.contentType })
+      response.end(body)
+    }, () => {
+      response.writeHead(500)
+      response.end()
+    })
+  })
+  await new Promise<void>((resolveListen) => { server.listen(0, '127.0.0.1', resolveListen) })
+  const browser = await chromium.launch({ headless: true })
+  try {
+    const context = await browser.newContext()
+    await context.addCookies([{ name: 'session', value: 'ok', domain: '127.0.0.1', path: '/' }])
+    const page = await context.newPage()
+    const { port } = server.address() as AddressInfo
+    await page.goto(`http://127.0.0.1:${port}/`)
+    const cdp = await context.newCDPSession(page)
+    const result = await cdp.send('Page.getAppManifest') as {
+      errors: readonly unknown[]
+      manifest?: { name?: string }
+    }
+    expect(result.errors).toEqual([])
+    expect(result.manifest?.name).toBe('DeepSeek Harness')
+  } finally {
+    await browser.close()
+    await new Promise<void>((resolveClose) => { server.close(() => { resolveClose() }) })
+  }
 })
 
 it('decodes every generated and shipped icon with full artwork and its intended corner treatment', async () => {
