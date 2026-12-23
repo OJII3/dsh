@@ -3578,6 +3578,51 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'modelSignIn',
+    summary: 'Host owner of the Models page\'s provider sign-in Remote.',
+    description: 'Host owner of the Models page\'s provider sign-in Remote.\n\nOne attempt per provider is enough for one surface: the authorization seam already refuses a second attempt for the same credential record, so a second browser tab hears that refusal instead of racing this one.',
+    methods: [
+      {
+        signature: '@Remote async list(): Promise<ModelSignInFlowView[]>',
+        description: 'List the ChatGPT-plan sign-ins this composition offers.',
+        parameters: [],
+        returns: 'one entry per registered plan flow, with its methods and whether a credential is stored.',
+      },
+      {
+        signature: '@Remote begin(key: string, method: string): ModelSignInAttemptView',
+        description: 'Start one attempt and return its first view.',
+        parameters: [{ name: 'key', description: 'credential record the flow writes, as `<scope>/<id>`.' }, { name: 'method', description: 'one method id the flow declared.' }],
+        returns: 'the attempt\'s view; poll {@link poll} for later phases.',
+        throws: ['when the key is malformed, no flow claims it, or one is already running.'],
+      },
+      {
+        signature: '@Remote poll(id: string): ModelSignInAttemptView | undefined',
+        description: 'Read one attempt\'s current view.',
+        parameters: [{ name: 'id', description: 'attempt identity returned by {@link begin}.' }],
+        returns: 'the view, or undefined once this Host forgot the attempt.',
+      },
+      {
+        signature: '@Remote answer(id: string, promptId: number, value: string): ModelSignInAttemptView',
+        description: 'Answer the question the attempt is waiting on.',
+        parameters: [{ name: 'id', description: 'attempt identity.' }, { name: 'promptId', description: 'the question\'s id, so a superseded question cannot be answered.' }, { name: 'value', description: 'what the human typed or chose.' }],
+        returns: 'the attempt\'s view after the answer is delivered.',
+        throws: ['when the attempt is unknown or the question is no longer pending.'],
+      },
+      {
+        signature: '@Remote cancel(id: string): ModelSignInAttemptView',
+        description: 'Withdraw one attempt.',
+        parameters: [{ name: 'id', description: 'attempt identity.' }],
+        returns: 'the attempt\'s view, already marked cancelled.',
+      },
+      {
+        signature: '@Remote async signOut(key: string): Promise<void>',
+        description: 'Forget one provider\'s stored credential record.',
+        parameters: [{ name: 'key', description: 'credential record the flow writes, as `<scope>/<id>`.' }],
+        throws: ['when an attempt for that record is running.'],
+      },
+    ],
+  },
+  {
     key: 'officeKit',
     summary: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
     description: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
@@ -10855,6 +10900,34 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ModelReasoningEffort',
     declaration: 'export interface ModelReasoningEffort {\n    readonly id: string;\n    readonly name: string;\n    readonly description?: string;\n}',
+  },
+  {
+    name: 'ModelSignInAttemptView',
+    declaration: 'export interface ModelSignInAttemptView {\n    readonly id: string;\n    readonly key: string;\n    readonly method: string;\n    readonly phase: ModelSignInPhase;\n    readonly notices: readonly ModelSignInNoticeView[];\n    readonly prompt: ModelSignInPromptView | null;\n    readonly error?: string;\n}',
+  },
+  {
+    name: 'ModelSignInFlowView',
+    declaration: 'export interface ModelSignInFlowView {\n    readonly key: string;\n    readonly provider: string;\n    readonly label: string;\n    readonly methods: readonly ModelSignInMethodView[];\n    readonly signedIn: boolean;\n    readonly credential: \'none\' | \'api-key\' | \'grant\';\n}',
+  },
+  {
+    name: 'ModelSignInMethodView',
+    declaration: 'export interface ModelSignInMethodView {\n    readonly id: string;\n    readonly label: string;\n}',
+  },
+  {
+    name: 'ModelSignInNoticeView',
+    declaration: 'export interface ModelSignInNoticeView {\n    readonly seq: number;\n    readonly message: string;\n    readonly url?: string;\n    readonly code?: string;\n}',
+  },
+  {
+    name: 'ModelSignInPhase',
+    declaration: 'export type ModelSignInPhase = \'starting\' | \'waiting\' | \'succeeded\' | \'failed\' | \'cancelled\';',
+  },
+  {
+    name: 'ModelSignInPromptOptionView',
+    declaration: 'export interface ModelSignInPromptOptionView {\n    readonly id: string;\n    readonly label: string;\n    readonly description?: string;\n}',
+  },
+  {
+    name: 'ModelSignInPromptView',
+    declaration: 'export interface ModelSignInPromptView {\n    readonly id: number;\n    readonly kind: \'text\' | \'secret\' | \'select\';\n    readonly message: string;\n    readonly placeholder?: string;\n    readonly options?: readonly ModelSignInPromptOptionView[];\n}',
   },
   {
     name: 'ModEvents',

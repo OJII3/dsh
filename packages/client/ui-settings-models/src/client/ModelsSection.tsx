@@ -45,7 +45,7 @@ export interface ModelsSectionInjected {
 type AddMode = 'catalog' | 'custom'
 
 /** The child slots this section declares and dispatches (see ./slot-contract.ts). */
-type ModelsChildSlots = 'settings.models.provider-card' | 'settings.models.footer'
+type ModelsChildSlots = 'settings.models.provider-card' | 'settings.models.provider-mark' | 'settings.models.footer'
 
 /** The child-slot dispatch function the renderer binds for the section. */
 type ModelsRenderSlot = PropsRenderSlots<ModelsChildSlots>['renderSlot']
@@ -486,7 +486,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                 {error}
                 {renderSlot(
                   'settings.models.provider-card',
-                  { provider: row.entry, configured: row.configured, keyConfigured: keyConfiguredOf(row) },
+                  { provider: row.entry, configured: row.configured, keyConfigured: keyConfiguredOf(row), editing: true },
                   { entryKey: row.adapterNs },
                 )}
                 {renderProviderEditor({
@@ -522,6 +522,13 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                   {row.entry.declared === true
                     ? <span className={styles['rowTag']}>{t('customTag')}</span>
                     : null}
+                  {/* The row's own marks sit where the credential dot does: on
+                      the name line, before the page's api-key answer. */}
+                  {renderSlot(
+                    'settings.models.provider-mark',
+                    { provider: row.entry },
+                    { entryKey: row.adapterNs },
+                  )}
                   {/* The store keeps the account row only while the account lists models. */}
                   {row.entry.provider === 'deepseek-account'
                     ? (
@@ -597,7 +604,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
               {error}
               {renderSlot(
                 'settings.models.provider-card',
-                { provider: row.entry, configured: row.configured, keyConfigured: keyConfiguredOf(row) },
+                { provider: row.entry, configured: row.configured, keyConfigured: keyConfiguredOf(row), editing: open },
                 { entryKey: row.adapterNs },
               )}
               {open
@@ -692,7 +699,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                       ? null
                       : renderSlot(
                         'settings.models.provider-card',
-                        { provider: addRow.entry, configured: addRow.configured, keyConfigured: keyConfiguredOf(addRow) },
+                        { provider: addRow.entry, configured: addRow.configured, keyConfigured: keyConfiguredOf(addRow), editing: true },
                         { entryKey: addRow.adapterNs },
                       )}
                     <DraftProviderEditor

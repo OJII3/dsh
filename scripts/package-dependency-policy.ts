@@ -129,8 +129,10 @@ const PEER_REQUIRED_HOST_EXPORTS = {
   '@deepseek-ai/dsh-user-questions': ['UserQuestionError'],
   // The tool registry and every subclass rely on `instanceof` against one HarnessError class.
   '@deepseek-ai/dsh-error': ['HarnessError'],
-  // The Remote plugin uses the injected credential service; its key helper follows that peer.
-  '@deepseek-ai/dsh-credentials': ['credentialKey'],
+  // The sign-in Remote matches the seam's decline error with `instanceof` and addresses records through the
+  // credential key grammar; both follow their injected peers.
+  '@deepseek-ai/dsh-authorization': ['AuthorizationDeclinedError'],
+  '@deepseek-ai/dsh-credentials': ['credentialKey', 'credentialKeyId', 'parseCredentialKey'],
   // The two login issuers share the directory's display fields and requested browser hints.
   '@deepseek-ai/dsh-device-hub/identity': ['newDeviceId', 'readBrowserDeviceDetails', 'BROWSER_DEVICE_HINTS'],
   // `instanceof` checks need the translator's own class instance.

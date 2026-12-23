@@ -562,7 +562,7 @@ export function ModelSelect(
                   <IconChevronRightOutlineRegular className={css.cellChevron} />
                 </button>
               )}
-              {renderSlot('conversation.input.model.options', { ...controls, openPane: (pane) => { drill({ kind: 'detail', pane }) } })}
+              {renderSlot('conversation.input.model.options', { ...controls, current: state.current, openPane: (pane) => { drill({ kind: 'detail', pane }) } })}
             </>
           )}
 

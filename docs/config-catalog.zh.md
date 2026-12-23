@@ -3019,6 +3019,18 @@ export interface Config {
    * and registers them the moment a settings section supplies profiles.
    */
   providers: Volatile<Record<string, PiAiProviderProfile>>
+  /**
+   * Offer pi-ai's Sign in with ChatGPT for the `openai` route. The flow names
+   * this installation to OpenAI and asks the user to authorize ChatGPT plan
+   * usage, so it stays off unless a deployment chooses it; the `openai` route
+   * otherwise signs in with an API key. Eligibility is OpenAI's: its help
+   * center names Go, Plus, Pro, and Business subscribers for plan usage, a
+   * Business workspace's controls decide what its seats may spend, and the
+   * plan's limits and OpenAI's Sign in with ChatGPT Terms apply to every
+   * request the flow authorizes. A paid or remotely hosted service needs
+   * OpenAI's sign-in-with-ChatGPT process before it offers this flow.
+   */
+  chatGptSignIn: boolean
 }
 
 /** Configuration for one pi-ai provider route; the `providers` dict key IS the route. */
@@ -6649,6 +6661,7 @@ export interface Config {
 | `@deepseek-ai/dsh-client-ui-settings` | — | [`packages/client/ui-settings/src/index.ts`](../packages/client/ui-settings/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-agent-loop` | — | [`packages/client/ui-settings-agent-loop/src/index.ts`](../packages/client/ui-settings-agent-loop/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-general` | — | [`packages/client/ui-settings-general/src/index.ts`](../packages/client/ui-settings-general/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-settings-models-signin` | `authorization` · `credentials` | [`packages/client/ui-settings-models-signin/src/index.ts`](../packages/client/ui-settings-models-signin/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-session-log` | — | [`packages/client/ui-settings-session-log/src/index.ts`](../packages/client/ui-settings-session-log/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-shell` | — | [`packages/client/ui-settings-shell/src/index.ts`](../packages/client/ui-settings-shell/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-subagent` | — | [`packages/client/ui-settings-subagent/src/index.ts`](../packages/client/ui-settings-subagent/src/index.ts) |

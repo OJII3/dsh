@@ -138,6 +138,11 @@
     # document.
     - id: llm-pi-ai
       name: '@deepseek-ai/dsh-llm-pi-ai'
+      config:
+        # Offer pi-ai's Sign in with ChatGPT, which identifies this installation
+        # to OpenAI through $DSH_HOME/agent-host-id; a deployment that does not
+        # want plan-based sign-in sets this to false in a later patch layer.
+        chatGptSignIn: true
 
     - id: session-persistence-jsonl
       name: '@deepseek-ai/dsh-session-persistence-jsonl'
