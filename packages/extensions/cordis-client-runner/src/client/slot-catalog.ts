@@ -1994,6 +1994,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-conversation QueueDock id \'queue\'',
       'client-ui-conversation TodoDock id \'todo\'',
       'client-ui-goal GoalDock id \'goal\'',
+      'client-ui-settings-models-signin PlanUsage id \'chatgpt-plan\'',
       'experimental-client-ui-claude-code-mods Band id \'claude-code-mods\'',
       'client-ui-worktree WorktreeProgress id \'worktree-ui.progress\'',
       'timeline TaskDock id \'timeline\'',
@@ -2163,7 +2164,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     occupants: [],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.input.model.label\', () => ctx.slots.register(\n      { name: \'conversation.input.model.label\' },\n      ({ provider, model }) => React.createElement(\'span\', { title: provider.name }, model.name),\n    ))\n  },\n}',
-    source: 'packages/client/ui-model-selection/src/client/slots.ts:90',
+    source: 'packages/client/ui-model-selection/src/client/slots.ts:96',
   },
   {
     key: 'conversation.input.model.options',
@@ -2193,7 +2194,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     ownerProps: [
       '/** Selection state and feedback shared by menu option entries and detail panes. */\nexport interface ModelMenuControls {\n  /** Whether the composer refuses changes, including while a model selection is saving. */\n  locked: boolean\n  /** Close the menu and focus its trigger synchronously before opening another overlay. */\n  dismiss: () => void\n  /** Report a failed selection through the menu owner\'s persistent toast. */\n  reportFailure: (message: string) => void\n}',
-      '/** Root-menu controls for opening plugin-owned settings panes. */\nexport type ModelMenuOptions = ModelMenuControls & {\n  /**\n   * Open pane.key in conversation.input.model.pane with pane.title as its localized accessible name.\n   * The root button\'s data-model-menu-pane must match pane.key for focus return.\n   */\n  openPane: (pane: ModelMenuPaneRef) => void\n}',
+      '/** Root-menu controls for opening plugin-owned settings panes. */\nexport type ModelMenuOptions = ModelMenuControls & {\n  /**\n   * The selection the menu is showing, so a row can speak about the model it\n   * describes. Null while nothing is selected — a blank Session whose catalog\n   * has not resolved a default yet.\n   */\n  current: ModelSelection | null\n  /**\n   * Open pane.key in conversation.input.model.pane with pane.title as its localized accessible name.\n   * The root button\'s data-model-menu-pane must match pane.key for focus return.\n   */\n  openPane: (pane: ModelMenuPaneRef) => void\n}',
     ],
     ownerPropsReferences: [
       'ModelMenuPaneRef',
@@ -2230,10 +2231,11 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     declaredBy: 'an entry in \'conversation.input.model\' (client-ui-model-selection), so it exists while that entry is mounted',
     occupants: [
       'client-ui-agent-team TeamModeToggle id \'agent-team\'',
+      'client-ui-settings-models-signin PlanMenuRow id \'chatgpt-plan\'',
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.input.model.options\', () => ctx.slots.register(\n      { name: \'conversation.input.model.options\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-model-selection/src/client/slots.ts:60',
+    source: 'packages/client/ui-model-selection/src/client/slots.ts:66',
   },
   {
     key: 'conversation.input.model.pane',
@@ -2288,7 +2290,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.input.model.pane\', () => ctx.slots.register(\n      { name: \'conversation.input.model.pane\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-model-selection/src/client/slots.ts:70',
+    source: 'packages/client/ui-model-selection/src/client/slots.ts:76',
   },
   {
     key: 'conversation.input.model.teamIcon',
@@ -2336,7 +2338,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.input.model.teamIcon\', () => ctx.slots.register(\n      { name: \'conversation.input.model.teamIcon\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-model-selection/src/client/slots.ts:103',
+    source: 'packages/client/ui-model-selection/src/client/slots.ts:109',
   },
   {
     key: 'conversation.input.overlay',
@@ -5796,6 +5798,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     declaredBy: 'an entry in \'settings.general.group\' (client-ui-settings-general), so it exists while that entry is mounted',
     occupants: [
       'client-locale LanguageRow id \'language\'',
+      'client-ui-settings-general InstallAppRow id \'install-app\'',
       'client-ui-theme AppearanceRow id \'appearance\'',
       'client-ui-theme FontSettingsGroup id \'font-size\'',
     ],
@@ -5974,7 +5977,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     occupants: [],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'settings.models.footer\', () => ctx.slots.register(\n      { name: \'settings.models.footer\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:27',
+    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:35',
   },
   {
     key: 'settings.models.provider-card',
@@ -5991,7 +5994,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Owner share of one provider-card extension occurrence. */\nexport interface ProviderCardExtrasOwnerProps {\n  /** The card\'s directory row (route id, display name, settings address, live state). */\n  provider: ProviderDirectoryEntry\n  /** Whether any layer configures this provider (its profile resolves); `false` while the add-provider draft edits a dormant row. */\n  configured: boolean\n  /** Whether the row\'s referenced api-key credential is confirmed configured (the page\'s credential join). */\n  keyConfigured: boolean\n}',
+      '/** Owner share of one provider-card extension occurrence. */\nexport interface ProviderCardExtrasOwnerProps {\n  /** The card\'s directory row (route id, display name, settings address, live state). */\n  provider: ProviderDirectoryEntry\n  /** Whether any layer configures this provider (its profile resolves); `false` while the add-provider draft edits a dormant row. */\n  configured: boolean\n  /** Whether the row\'s referenced api-key credential is confirmed configured (the page\'s credential join). */\n  keyConfigured: boolean\n  /**\n   * Whether this occurrence sits in an open editor: a row whose edit card is\n   * showing, the first-run setup card, or the add-provider draft. A registrant\n   * that changes account state — signing in or out — must offer that only here,\n   * because a collapsed row is a summary rather than an editor.\n   */\n  editing: boolean\n}',
     ],
     ownerPropsReferences: [
       'ProviderDirectoryEntry',
@@ -6013,14 +6016,64 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'useTheme: SnapshotSelectorHook<ThemeSnapshot>',
       'useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean',
     ],
-    keyDomain: 'open: any string the owner dispatches (no compile-time key set), none are taken yet',
+    keyDomain: 'open: any string the owner dispatches (no compile-time key set), already taken: llm-pi-ai',
     hookContext: '',
     slotInject: '',
     declaredBy: 'an entry in \'settings.section\' (client-ui-settings-models), so it exists while that entry is mounted',
-    occupants: [],
-    replaceRisk: 'none',
+    occupants: [
+      'client-ui-settings-models-signin SignInSection key \'llm-pi-ai\'',
+    ],
+    replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'settings.models.provider-card\', () => ctx.slots.register(\n      { name: \'settings.models.provider-card\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
     source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:20',
+  },
+  {
+    key: 'settings.models.provider-mark',
+    kind: 'keyed',
+    scope: 'root',
+    summary: 'One provider row\'s identity mark, dispatched inside the row\'s own name line with the serving adapter\'s namespace as `entryKey`.',
+    doc: 'One provider row\'s identity mark, dispatched inside the row\'s own name\nline with the serving adapter\'s namespace as `entryKey`. A mark says what\nthe row already is — an account sign-in supplies it, say — so it sits\nbeside the name the way the page\'s own credential dot does, rather than\nin the card\'s editor area. Without a registrant the row shows no mark.',
+    registerOptions: [
+      {
+        name: 'key',
+        requirement: 'required',
+        type: 'string',
+        doc: 'Your cell key: the entry renders where the owner dispatches this exact key. Registering an already-occupied key replaces that occupant.',
+      },
+    ],
+    ownerProps: [
+      '/** Owner share of one provider row\'s identity mark. */\nexport interface ProviderMarkOwnerProps {\n  /** The row this mark annotates (route id, display name, settings address, live state). */\n  provider: ProviderDirectoryEntry\n}',
+    ],
+    ownerPropsReferences: [
+      'ProviderDirectoryEntry',
+    ],
+    standardProps: [
+      'useRemoteAccess: (action: RemoteEndpoint) => boolean',
+      'useResource: UseResource',
+      'useContextMenu: UseContextMenu',
+      'useWorkspaces: SnapshotSelectorHook<WorkspaceSnapshot>',
+      'usePanelInfo: UsePanelInfo',
+      'useDocumentPortal: () => FC<DocumentPortalProps>',
+      'useDocumentViewport: () => DocumentViewport',
+      'useMediaQuery: (query: string) => boolean',
+      'useMobile: () => boolean',
+      'useSessionStatus: UseSessionStatus',
+      'useSessions: UseSessions',
+      'useSessionRetainInfo: UseSessionRetainInfo',
+      'useSessionAccess: (sessionId: SessionId, action: RemoteEndpoint) => boolean',
+      'useTheme: SnapshotSelectorHook<ThemeSnapshot>',
+      'useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean',
+    ],
+    keyDomain: 'open: any string the owner dispatches (no compile-time key set), already taken: llm-pi-ai',
+    hookContext: '',
+    slotInject: '',
+    declaredBy: 'an entry in \'settings.section\' (client-ui-settings-models), so it exists while that entry is mounted',
+    occupants: [
+      'client-ui-settings-models-signin PlanMark key \'llm-pi-ai\'',
+    ],
+    replaceRisk: 'shadows-shipped-ui',
+    example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'settings.models.provider-mark\', () => ctx.slots.register(\n      { name: \'settings.models.provider-mark\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
+    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:28',
   },
   {
     key: 'settings.models.sign-in',
@@ -6057,7 +6110,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'settings.models.sign-in\', () => ctx.slots.register(\n      { name: \'settings.models.sign-in\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:22',
+    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:30',
   },
   {
     key: 'settings.notice',

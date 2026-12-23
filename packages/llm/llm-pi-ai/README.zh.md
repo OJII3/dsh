@@ -133,6 +133,8 @@ Settings 以条目 id 为每个提供方条目提供独立表单；对由 home p
 
 pi-ai 提供登录的提供方可以通过 harness 授权 seam 登录：流程提供 OAuth 或交互式密钥提示（密钥键入 pi-ai 自己的登录提示，而非设置表单），得到的凭据存储在 harness 凭据存储的 `llm-pi-ai/<provider id>` 记录中。存储的登录在其路由的 `apiKeyEnv` 覆盖之下完成认证，并在存储的跨进程锁下自行刷新；退出登录即删除存储记录。落在记录文法之外——小写连字符标识符——的手工声明路由键无法登录，因为对它的记录写入会以 `LlmError('UNSTORABLE_PROVIDER_ID')` 拒绝；这类路由改用 `apiKeyEnv` 或提供方 ambient 设置认证。
 
+`openai` 是唯一在登录时标识应用安装实例而非路由的提供方。[OpenAI 的指南](https://developers.openai.com/siwc/token-sharing-open-source)面向开源与本地托管的 app 描述该流程：客户端动态注册、请用户授权 ChatGPT 计划用量，并为运行它的主机发送稳定的 `ext_agent_host_id`。本适配器在首次登录前将主机 ID 保存在 `$DSH_HOME/agent-host-id`，并以 `urn:uuid:<uuid>` 形式发送；该 ID 不是凭据，也不会随复制到另一台主机的凭据一同迁移。Codex 流程开头会提供免头显（headless）的设备代码登录与浏览器登录二选一；本适配器以浏览器登录回答该问题，因为本界面通过浏览器或其重定向 URL 完成，与在另一页面输入代码无关。harness 以 `deepseek-harness` 名义介绍自己，并自行命名这两个账号登录：`openai` 流程沿用 OpenAI 公布的「Continue with ChatGPT」，`openai-codex` 流程显示为「OpenAI (ChatGPT plan)」——pi-ai 自己的名称只数了它编写时的两档套餐，而 OpenAI 帮助中心为计划用量列出 Go、Plus、Pro 与 Business 订阅者。只有部署设置 `chatGptSignIn: true` 时才提供该流程，因为开启它意味着请用户在这里使用自己的 ChatGPT 计划；否则该路由改用 API key 登录。资格由 OpenAI 判定：[其帮助中心](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)为计划用量列出 Go、Plus、Pro 与 Business 订阅者，授权流程要么授予、要么拒绝，被拒的用户、工作区或策略由请求路径以 `subscription_sharing_user_not_eligible` 回答。Business 工作区还有本适配器不读取的第二道门：Standard 与 Premium 席位在工作区自身控制下使用所含额度，按量计费席位仅在获准后使用工作区额度，因此同一次登录可能在一个工作区可推理、在另一个不行。同意页面、计划额度、用量设置，以及该集成所遵循的[「使用 ChatGPT 登录」条款](https://openai.com/policies/sign-in-with-chatgpt-terms/)均属 OpenAI，因此本适配器只陈述这些事实，不作额外声明。这些条款同时界定了集成 app 可做的事：请求来自用户自己的运行时，计划只服务签约的用户与其连接的 app，且登录本身不得向用户收费——这正是本适配器把凭据存放在运行它的主机上、绝不跨人共享计划的原因。付费或远程托管服务需先完成 OpenAI 的[Sign in with ChatGPT 流程](https://openai.com/form/sign-in-with-chatgpt-interest/)，且一个人的计划不得供多人使用。
+
 ### 解析模型目录
 
 profile 的 `models` 列表会替换而非扩展路由的已安装目录；每个条目从同 id 已安装模型取未设置字段的默认值，因此把路由收窄到两个模型、修正一个容量或添加比已安装目录更新的模型都是一行编辑。`modelOverrides` 无需该代价即可重塑个别已安装目录模型——修正一个模型，保留其余三十七个——当它与 `models` 列表并存、位于手工声明路由上、或点名目录未描述的模型时会被拒绝，因为静默不变的模型会成为别人日后寻找的拼写错误。
@@ -298,7 +300,8 @@ pi-ai 事件变成 harness 的推理、文本、工具调用、用量与 finish 
 - **`maxRequestImageBytes` 只计算 base64 图片载荷**，文本、工具、描述符与 JSON 结构在该上限之外，因此它必须留有余量地低于网关请求体上限。
 - **字节上限没有移除量子**：达到 `maxRequestImageBytes` 后，每张新图片都只省略最少的最老前缀，因此每个新增图片的请求都会让提示词缓存复用从该位置重新开始。
 - **登录只存在于发起它的进程中**——授权尝试不持久，因此登录中途刷新页面会放弃它，用户需要重新开始。退出登录是对已存储记录执行 `deleteRecord`，只在本地忘记它，不会告知签发方。
-- **OpenAI 不提供 ChatGPT 登录**——pi-ai 的 Sign in with ChatGPT 用应用提供的稳定 UUID 向 OpenAI 标识安装实例，而 harness 没有用于第三方账号登录的安装 ID；`openai` 路由改用 API key 登录。
+- **ChatGPT 登录是需要显式开启的应用标识流程**——pi-ai 的 Sign in with ChatGPT 通过 harness 保存在 `$DSH_HOME/agent-host-id` 的主机 ID 告诉 OpenAI 是哪个应用安装实例在申请；该流程保持在 `chatGptSignIn: true` 之后，未开启的部署让 `openai` 路由继续使用 API key。
+- **pi-ai 重新注册而非重新授权**——每次登录都从 OpenAI 的动态注册 client id 开始，已签发的 client id 保留用于 token 刷新，因此回访用户会注册新 client，而不是按 OpenAI 指南复用已保存的 client；pi-ai 还只检查 ID token 存在而不验证签名，并且按提供方而非按 ChatGPT 账号或工作区存一份凭据。harness 依赖签发方的同意页面和存储中的单条记录。
 - **提供方原生发现经本插件的 ambient context 回答**——不点名凭据的路由交由目录提供方自身解析，它会询问环境值（`AZURE_OPENAI_API_KEY`、`AWS_PROFILE` 及各提供方自有集合）与本地凭据文件。两个问题都在这里得到回答：凭据 seam 先于进程环境被查询，文件存在性则针对宿主进程的文件系统以 `~` 展开后检查。它做不到的是*读取*凭据文件内容——自行解析 `~/.aws/credentials` 的提供方会直接读取，不经该 seam。
 - **重置恢复继承配置**——重置下层 profile 提供的路由会恢复该路由。
 - **完整替换 Config 可以移除继承的字典条目**——字段重置则恢复其继承值。

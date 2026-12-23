@@ -52,6 +52,8 @@ export const remoteDefaultResponses: RemoteTable = {
     'account/reportNotificationEvent': ok(true),
     // cua reads which native Computer Use providers the Host enabled, on every Host and connection.
     'pluginInventory/list': ok({ entries: [] }),
+    // ui-settings-models-signin lists the provider flows its Models-page section offers; the fixture composition registers none.
+    'modelSignIn/list': ok([]),
   },
   // Stream endpoints the roster opens later than boot; declared so a spec that forgets the script gets a stream miss.
   streams: [

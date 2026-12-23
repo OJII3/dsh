@@ -260,6 +260,18 @@ export interface Config {
    * and registers them the moment a settings section supplies profiles.
    */
   providers: Volatile<Record<string, PiAiProviderProfile>>
+  /**
+   * Offer pi-ai's Sign in with ChatGPT for the `openai` route. The flow names
+   * this installation to OpenAI and asks the user to authorize ChatGPT plan
+   * usage, so it stays off unless a deployment chooses it; the `openai` route
+   * otherwise signs in with an API key. Eligibility is OpenAI's: its help
+   * center names Go, Plus, Pro, and Business subscribers for plan usage, a
+   * Business workspace's controls decide what its seats may spend, and the
+   * plan's limits and OpenAI's Sign in with ChatGPT Terms apply to every
+   * request the flow authorizes. A paid or remotely hosted service needs
+   * OpenAI's sign-in-with-ChatGPT process before it offers this flow.
+   */
+  chatGptSignIn: boolean
 }
 
 /** Plain options accepted by the provider resolver. */
@@ -401,6 +413,7 @@ const profile = z.object({
 /** Runtime schema for {@link Config}. */
 export const Config = z.object({
   providers: z.dict(profile).default({}).volatile(),
+  chatGptSignIn: z.boolean().default(false),
 })
 
 /** Field schemas of one route's profile, which an entry of the `providers` dict and a provider row share. */

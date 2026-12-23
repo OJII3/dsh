@@ -94,6 +94,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   compaction: 'compaction.md',
   cordisInspect: 'extensions.md',
   authorization: 'credentials.md',
+  modelSignIn: 'credentials.md',
   deepseekAccount: 'account.md',
   deepseekAuth: 'account.md',
   credentials: 'credentials.md',
@@ -1534,6 +1535,13 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   TerminalScreenRequest: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
   TerminalScreenPage: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
   TerminalHandBackOutcome: 'Agent terminal hand-back outcomes are owned by packages/api/terminal-controller/README.md',
+  ModelSignInFlowView: 'Models-page provider sign-in view is owned by packages/client/ui-settings-models-signin/README.md',
+  ModelSignInMethodView: 'Models-page provider sign-in view is owned by packages/client/ui-settings-models-signin/README.md',
+  ModelSignInAttemptView: 'Models-page provider sign-in view is owned by packages/client/ui-settings-models-signin/README.md',
+  ModelSignInNoticeView: 'Models-page provider sign-in view is owned by packages/client/ui-settings-models-signin/README.md',
+  ModelSignInPromptView: 'Models-page provider sign-in view is owned by packages/client/ui-settings-models-signin/README.md',
+  ModelSignInPromptOptionView: 'Models-page provider sign-in view is owned by packages/client/ui-settings-models-signin/README.md',
+  ModelSignInPhase: 'Models-page provider sign-in view is owned by packages/client/ui-settings-models-signin/README.md',
 }
 
 /** Repository data policy consumed by the Cordis catalog projector. */
