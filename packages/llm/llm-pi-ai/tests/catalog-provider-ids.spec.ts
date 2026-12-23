@@ -20,7 +20,7 @@ import { catalogModels, catalogProvider, catalogProviderIds } from '../src/catal
 
 describe('catalog provider ids', () => {
   it('drops a provider that lists only non-chat models and keeps one that lists none', () => {
-    expect(catalogProviderIds()).toEqual(['chat-provider', 'uncataloged-provider'])
+    expect(catalogProviderIds()).toEqual(['chat-provider', 'uncataloged-provider', 'fireworks-nexus'])
   })
 
   it('answers no catalog provider or models for the provider it drops', () => {
@@ -28,5 +28,18 @@ describe('catalog provider ids', () => {
     expect(catalogModels('classifier-provider').size).toBe(0)
     expect(catalogProvider('uncataloged-provider')).toEqual({ id: 'uncataloged-provider' })
     expect([...catalogModels('chat-provider').keys()]).toEqual(['chat-model'])
+  })
+
+  it('serves the adapter-owned Fireworks Nexus catalog', () => {
+    expect(catalogProvider('fireworks-nexus')?.getModels().map(model => model.id)).toEqual([
+      'auto',
+      'accounts/fireworks/models/deepseek-v4p1-flash-1214',
+      'accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast',
+    ])
+    expect([...catalogModels('fireworks-nexus').keys()]).toEqual([
+      'auto',
+      'accounts/fireworks/models/deepseek-v4p1-flash-1214',
+      'accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast',
+    ])
   })
 })
