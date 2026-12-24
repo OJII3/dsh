@@ -123,6 +123,9 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'desktopFiles/applications': 'owner-only', // owner lists a Host file's desktop applications
   'sessionStatus/follow': 'owner-only', // owner reading reminders
   'sessionStatus/mark': 'owner-only', // owner reading reminders
+  'sessionPush/info': 'owner-only', // owner push subscription state and VAPID key
+  'sessionPush/subscribe': 'owner-only', // owner browser push subscription
+  'sessionPush/unsubscribe': 'owner-only', // owner browser push subscription
   'credentials/describe': 'owner-only', // owner credentials; secrets never reach a reader
   'credentials/set': 'owner-only', // owner credentials; secrets never reach a reader
   'credentials/unset': 'owner-only', // owner credentials; secrets never reach a reader

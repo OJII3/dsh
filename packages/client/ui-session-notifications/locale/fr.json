@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Notifications de session",
-    "description": "Envoie des notifications du navigateur lorsqu’un tour se termine ou qu’une session attend votre saisie."
+    "description": "Envoie des notifications du navigateur lorsque la page est ouverte et des notifications Web Push aux navigateurs en arrière-plan ou fermés tant que le Host est en cours d’exécution."
   }
 }

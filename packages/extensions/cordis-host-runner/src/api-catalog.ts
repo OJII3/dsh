@@ -4720,6 +4720,31 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'sessionPush',
+    summary: 'Host Session notification triggers and Web Push subscription owner.',
+    description: 'Host Session notification triggers and Web Push subscription owner.',
+    methods: [
+      {
+        signature: '@Remote async info(): Promise<SessionPushInfo>',
+        description: 'Report whether this Host can deliver Web Push and its VAPID public key.',
+        parameters: [],
+        returns: 'capability, public key, and whether push is disabled or transiently unavailable.',
+      },
+      {
+        signature: '@Remote async subscribe(request: SessionPushSubscribeRequest): Promise<void>',
+        description: 'Register or refresh one browser push subscription and its notification locale.',
+        parameters: [{ name: 'request', description: 'validated browser subscription and active locale.' }],
+        throws: ['RemoteError when push is disabled or unavailable, input is invalid, capacity is full, or storage fails.'],
+      },
+      {
+        signature: '@Remote async unsubscribe(endpoint: string): Promise<void>',
+        description: 'Remove one browser subscription so this device no longer receives push notifications, even while push is disabled.',
+        parameters: [{ name: 'endpoint', description: 'validated subscription endpoint previously registered by the browser.' }],
+        throws: ['RemoteError when the endpoint is invalid or storage fails.'],
+      },
+    ],
+  },
+  {
     key: 'sessionQuery',
     summary: 'Unified live-preferred session query service.',
     description: 'Unified live-preferred session query service.\n\nExact reads, filters, and traces are backend-independent concrete behavior. A backend implements full-text observation, reconciliation, ranking, cursor generations, and query execution on the same `ctx.sessionQuery` service.',
@@ -11762,6 +11787,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export abstract class PtcRuntime extends Service {\n    abstract readonly language: string;\n    abstract readonly isolation: string;\n    get programFormat(): PtcProgramFormat;\n    get retainsState(): boolean;\n    release(owner: object): Promise<void>;\n    registerEnvironmentInitializer(program: string): () => Promise<void>;\n    get executionInstructions(): string;\n    get sandboxMode(): SandboxMode | undefined;\n    get timeout(): {\n        defaultMs: number;\n        maxMs: number;\n    } | undefined;\n    constructor(ctx: Context);\n    abstract resolve(request: PtcRunRequest): PtcRunSpec;\n    abstract run(spec: PtcRunSpec): Promise<PtcRunResult>;\n}',
   },
   {
+    name: 'PushSubscriptionInput',
+    declaration: 'export interface PushSubscriptionInput {\n    readonly endpoint: string;\n    readonly expirationTime: number | null;\n    readonly keys: PushSubscriptionKeys;\n}',
+  },
+  {
+    name: 'PushSubscriptionKeys',
+    declaration: 'export interface PushSubscriptionKeys {\n    readonly p256dh: string;\n    readonly auth: string;\n}',
+  },
+  {
     name: 'QuestionTimeoutEvent',
     declaration: 'export type QuestionTimeoutEvent = {\n    remainingMs: number;\n} | {\n    held: true;\n};',
   },
@@ -12772,6 +12805,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionPromptValue',
     declaration: 'export interface SessionPromptValue {\n    readonly accepted: true;\n}',
+  },
+  {
+    name: 'SessionPushInfo',
+    declaration: 'export interface SessionPushInfo {\n    readonly enabled: boolean;\n    readonly publicKey: string | null;\n    readonly reason?: \'disabled\' | \'unavailable\';\n}',
+  },
+  {
+    name: 'SessionPushSubscribeRequest',
+    declaration: 'export interface SessionPushSubscribeRequest {\n    readonly subscription: PushSubscriptionInput;\n    readonly locale: string;\n}',
   },
   {
     name: 'SessionQueuedItem',

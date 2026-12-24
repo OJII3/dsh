@@ -92,7 +92,15 @@ There is no monolithic Client `Runtime`, `HostFrame`, `events.mux`, `events.host
 
 [Session status](../../packages/client/ui-session-status/README.md) holds read acknowledgements and explicit unread marks in Host memory, outside the conversation log. Its Host Remote service sends complete reconnect baselines and committed changes; its Client plugin folds them into the `ctx.uiSession.sessionStatus` status table and acknowledges loaded completions in the visible, focused main view. Reading state does not change model history.
 
-Browser notifications are a separate [Session notifications](../../packages/client/ui-session-notifications/README.md) plugin over the same status table. After the reading baseline arrives it notifies for each new completed turn and new input request, skips the visible, focused open Session, and routes notification clicks to the affected Session through the Service Worker. Its per-browser preference is contributed to General Settings and does not enter the Session log or model requests.
+Browser notifications are a separate [Session notifications](../../packages/client/ui-session-notifications/README.md) plugin over the same status table. After the reading baseline arrives it notifies for each new completed turn and new input request and routes notification clicks to the affected Session through the Service Worker. Its per-browser preference is contributed to General Settings and does not enter the Session log or model requests. When Web Push is `active`, the Service Worker push path is the single owner for Host-pushed events (turn completions and approval, plan-review, and question requests), including while the page is visible; while Web Push is not `active` (including `syncing`, `retrying`, `error`, and `unavailable`), in-page delivery resumes and can duplicate a push the Host still sends during the transition or retry, without losing Host-pushed notifications. Client-only pending interactions remain in-page and are delivered even when hidden. The plugin's Host service owns persisted browser Web Push subscriptions and VAPID keys under `$DSH_HOME/state/client-ui-session-notifications`, detects live turn completions and pending input requests through Host events, sends localized payloads through the browser subscription's push service, and locks cross-process storage mutations. The page registers, refreshes, and removes its browser subscription with the Host while the preference is on and permission is granted, periodically revalidates an `active` setup, preserves it across transient failures, and retries failed Host removals. The Service Worker shows a pushed notification unless a focused, visible same-scope page confirms its main view is showing that Session; no response, a timeout, a different Session, or malformed data shows the notification.
+
+### SessionPushInfo
+
+A Host push capability read names whether it accepts new subscriptions and can deliver pushes, and carries the VAPID public key a browser's `PushManager` needs. `publicKey` is null whenever push is disabled or unavailable. `reason` distinguishes an authoritative `disabled` state from a transient `unavailable` state, so the page removes subscriptions only for `disabled` and preserves and retries them for `unavailable`; it is absent when enabled.
+
+### SessionPushSubscribeRequest
+
+A browser registers or refreshes one subscription by sending its push service endpoint, expiration time, RFC 8291 encryption keys, and the active browser locale. The Host stores those fields under the subscription's endpoint; a repeated registration replaces its keys, expiry, locale, and update time.
 
 ### SessionReadState
 
@@ -128,6 +136,36 @@ Use the four detailed references according to the extension being added:
 ## Cordis API
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
+
+<a id="ctxsessionpush--sessionpushservice"></a>
+
+### `ctx.sessionPush` — `SessionPushService`
+
+Host Session notification triggers and Web Push subscription owner.
+
+```ts cordis-catalog
+/**
+ * Report whether this Host can deliver Web Push and its VAPID public key.
+ * @returns capability, public key, and whether push is disabled or transiently unavailable.
+ */
+@Remote async info(): Promise<SessionPushInfo>
+
+/**
+ * Register or refresh one browser push subscription and its notification locale.
+ * @param request - validated browser subscription and active locale.
+ * @throws RemoteError when push is disabled or unavailable, input is invalid, capacity is full, or storage fails.
+ */
+@Remote async subscribe(request: SessionPushSubscribeRequest): Promise<void>
+
+/**
+ * Remove one browser subscription so this device no longer receives push notifications, even while push is disabled.
+ * @param endpoint - validated subscription endpoint previously registered by the browser.
+ * @throws RemoteError when the endpoint is invalid or storage fails.
+ */
+@Remote async unsubscribe(endpoint: string): Promise<void>
+```
+
+Source: [`packages/client/ui-session-notifications/src/index.ts`](../../packages/client/ui-session-notifications/src/index.ts)
 
 <a id="ctxsessionstatus--sessionstatusservice"></a>
 

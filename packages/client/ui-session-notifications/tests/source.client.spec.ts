@@ -7,6 +7,10 @@ import { SessionNotificationSource } from '../src/client/source.ts'
 const sessionId = SessionId('session-1')
 const restorers: (() => void)[] = []
 
+async function flush(): Promise<void> {
+  for (let index = 0; index < 16; index += 1) await Promise.resolve()
+}
+
 function defineProperty(target: object, key: string, value: unknown): void {
   const previous = Object.getOwnPropertyDescriptor(target, key)
   Object.defineProperty(target, key, { configurable: true, writable: true, value })
@@ -106,7 +110,7 @@ describe('SessionNotificationSource', () => {
     expect(source.store.getSnapshot().enabled).toBe(false)
     expect(window.localStorage.getItem('dsh.session-notifications.enabled.v1')).toBe('0')
     source.notify({ sessionId, title: 'Title', body: 'Body' })
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
     expect(source.store.getSnapshot().failed).toBe(false)
     await source.dispose()
   })
@@ -118,7 +122,7 @@ describe('SessionNotificationSource', () => {
     const source = new SessionNotificationSource(window)
     expect(source.store.getSnapshot()).toMatchObject({ permission: 'granted', enabled: false })
     source.notify({ sessionId, title: 'Title', body: 'Body' })
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
     expect(worker.showNotification).not.toHaveBeenCalled()
     await source.setEnabled(true)
     expect(source.store.getSnapshot().enabled).toBe(true)
@@ -133,7 +137,7 @@ describe('SessionNotificationSource', () => {
     await source.setEnabled(true)
     expect(FakeNotification.requestPermission).not.toHaveBeenCalled()
     source.notify({ sessionId, title: 'Title', body: 'Body' })
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
     expect(worker.showNotification).not.toHaveBeenCalled()
     await source.dispose()
   })
@@ -270,7 +274,7 @@ describe('SessionNotificationSource', () => {
     await source.setEnabled(true)
     expect(source.store.getSnapshot()).toMatchObject({ permission: 'denied', requesting: false, failed: false })
     source.notify({ sessionId, title: 'Title', body: 'Body' })
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
     expect(worker.showNotification).not.toHaveBeenCalled()
     await source.dispose()
   })
@@ -281,7 +285,7 @@ describe('SessionNotificationSource', () => {
       query: vi.fn(async () => { throw new Error('permissions unavailable') }),
     })
     const rejected = new SessionNotificationSource(window)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
     await rejected.dispose()
 
     const pending = Promise.withResolvers<EventTarget>()
@@ -289,7 +293,7 @@ describe('SessionNotificationSource', () => {
     const disposed = new SessionNotificationSource(window)
     await disposed.dispose()
     pending.resolve(new EventTarget())
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
   })
 
   it('stops reacting to permission changes after disposal and falls back when the API disappears', async () => {
@@ -335,7 +339,7 @@ describe('SessionNotificationSource', () => {
     const source = new SessionNotificationSource(window)
     defineProperty(window, 'Notification', undefined)
     source.notify({ sessionId, title: 'Title', body: 'Body' })
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
     await source.dispose()
   })
 

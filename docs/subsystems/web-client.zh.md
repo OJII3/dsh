@@ -92,7 +92,15 @@ Web 和桌面端共享[代码工作工具偏好](../../packages/client/ui-settin
 
 [会话状态](../../packages/client/ui-session-status/README.zh.md)在宿主内存中保存使用者的阅读确认和手动未读标记。其宿主 Remote 服务发送重连快照和已保存的更新；其前端插件把这些记录汇入 `ctx.uiSession.sessionStatus` 状态表，并在可见且聚焦的主视图中确认已加载的完成内容。阅读状态不改变模型历史。
 
-浏览器通知是建立在同一状态表上的独立[会话通知](../../packages/client/ui-session-notifications/README.zh.md)插件。阅读基线到达后，它会为每个新完成的回合和新输入请求发送通知，跳过可见且聚焦的已打开会话，并通过 Service Worker 把通知点击路由到对应会话。其按浏览器保存的偏好贡献到常规设置，不进入会话日志或模型请求。
+浏览器通知是建立在同一状态表上的独立[会话通知](../../packages/client/ui-session-notifications/README.zh.md)插件。阅读基线到达后，它会为每个新完成的回合和新输入请求发送通知，并通过 Service Worker 把通知点击路由到对应会话。其按浏览器保存的偏好贡献到常规设置，不进入会话日志或模型请求。当 Web Push 处于 `active` 时，Service Worker 推送路径是宿主推送事件（回合完成以及批准、计划审阅和问题请求）的唯一交付路径，包括页面可见时；当 Web Push 不是 `active`（包括 `syncing`、`retrying`、`error` 和 `unavailable`）时，页面内交付恢复，可能在过渡或重试期间与宿主仍发送的推送重复，但不会丢失宿主推送通知。仅存在于客户端的待交互请求仍只在页面内处理，即使页面隐藏也会交付。同一插件的宿主服务拥有保存在 `$DSH_HOME/state/client-ui-session-notifications` 下的持久化浏览器 Web Push 订阅和 VAPID 密钥，通过宿主事件检测实时回合完成和待处理输入请求，通过浏览器订阅的推送服务发送本地化负载，并对跨进程存储变更加锁。页面在偏好开启且权限已授予时向宿主注册、刷新和移除浏览器订阅，定期重新验证 `active` 设置，在临时失败时保留订阅，并重试失败的宿主移除。Service Worker 会显示推送通知，除非某个聚焦且可见的同作用域页面确认其主视图正在显示该会话；无响应、超时、显示其他会话或数据格式错误时都会显示通知。
+
+### SessionPushInfo
+
+宿主推送能力读取结果说明宿主是否接受新订阅并能投递推送，并携带浏览器 `PushManager` 所需的 VAPID 公钥。推送已禁用或不可用时 `publicKey` 为 null。`reason` 区分权威的 `disabled` 状态与临时的 `unavailable` 状态，使页面只对 `disabled` 移除订阅，而对 `unavailable` 保留订阅并重试；启用时不带 `reason`。
+
+### SessionPushSubscribeRequest
+
+浏览器通过发送其推送服务端点、过期时间、RFC 8291 加密密钥和当前浏览器语言来注册或刷新一个订阅。宿主按订阅端点保存这些字段；重复注册会替换其密钥、过期时间、语言和更新时间。
 
 ### SessionReadState
 
@@ -128,6 +136,36 @@ Web 和桌面端共享[代码工作工具偏好](../../packages/client/ui-settin
 ## Cordis API
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.zh.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
+
+<a id="ctxsessionpush--sessionpushservice"></a>
+
+### `ctx.sessionPush` — `SessionPushService`
+
+Host Session notification triggers and Web Push subscription owner.
+
+```ts cordis-catalog
+/**
+ * Report whether this Host can deliver Web Push and its VAPID public key.
+ * @returns capability, public key, and whether push is disabled or transiently unavailable.
+ */
+@Remote async info(): Promise<SessionPushInfo>
+
+/**
+ * Register or refresh one browser push subscription and its notification locale.
+ * @param request - validated browser subscription and active locale.
+ * @throws RemoteError when push is disabled or unavailable, input is invalid, capacity is full, or storage fails.
+ */
+@Remote async subscribe(request: SessionPushSubscribeRequest): Promise<void>
+
+/**
+ * Remove one browser subscription so this device no longer receives push notifications, even while push is disabled.
+ * @param endpoint - validated subscription endpoint previously registered by the browser.
+ * @throws RemoteError when the endpoint is invalid or storage fails.
+ */
+@Remote async unsubscribe(endpoint: string): Promise<void>
+```
+
+Source: [`packages/client/ui-session-notifications/src/index.ts`](../../packages/client/ui-session-notifications/src/index.ts)
 
 <a id="ctxsessionstatus--sessionstatusservice"></a>
 

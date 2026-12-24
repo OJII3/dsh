@@ -555,6 +555,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Stores owner reading acknowledgements and manual unread marks outside Session history; its Client half follows committed changes over Remote, acknowledges loaded completions, and serves the Session status table.',
   },
   {
+    key: 'sessionPush',
+    pkg: 'client-ui-session-notifications',
+    title: 'Host Session Web Push',
+    mode: 'core',
+    consumers: ['client-ui-session-notifications'],
+    note: 'Owns VAPID keys and owner browser push subscriptions, tracks live turn completions and pending input requests, and delivers localized notifications to authorized endpoints; its Client half synchronizes this browser subscription and supplies the Service Worker push handling.',
+  },
+  {
     key: 'desktopFiles',
     pkg: 'api-workspace-files',
     title: 'Native desktop file actions',
