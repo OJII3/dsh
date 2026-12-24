@@ -35,15 +35,25 @@ jobs:
         run: echo "out=$(nix build --no-link --print-out-paths .#dsh)" >> "$GITHUB_OUTPUT"
 
       - name: Push to Attic cache
-        if: ${{ vars.ATTIC_SERVER_URL != '' && vars.ATTIC_CACHE != '' }}
+        if: ${{ vars.ATTIC_SERVER_URL != '' && vars.ATTIC_CACHE != '' && vars.ATTIC_PUSH_HOSTNAME != '' }}
         env:
           ATTIC_SERVER_URL: ${{ vars.ATTIC_SERVER_URL }}
           ATTIC_CACHE: ${{ vars.ATTIC_CACHE }}
+          ATTIC_PUSH_HOSTNAME: ${{ vars.ATTIC_PUSH_HOSTNAME }}
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
           OUT: ${{ steps.build.outputs.out }}
         run: |
-          nix shell --inputs-from . nixpkgs#attic-client -c bash -eu -c '
+          nix shell --inputs-from . nixpkgs#attic-client nixpkgs#cloudflared -c bash -eu -c '
             test -n "$ATTIC_TOKEN"
-            attic login attic "$ATTIC_SERVER_URL" "$ATTIC_TOKEN"
+            cloudflared access tcp --hostname "$ATTIC_PUSH_HOSTNAME" --url 127.0.0.1:18080 >/tmp/cloudflared.log 2>&1 &
+            CF_PID=$!
+            trap "kill $CF_PID 2>/dev/null || true" EXIT
+            for _ in $(seq 1 30); do
+              if curl -fsS -m 2 http://127.0.0.1:18080/ >/dev/null 2>&1; then break; fi
+              if ! kill -0 "$CF_PID" 2>/dev/null; then cat /tmp/cloudflared.log >&2; exit 1; fi
+              sleep 1
+            done
+            curl -fsS -m 2 http://127.0.0.1:18080/ >/dev/null
+            attic login attic http://127.0.0.1:18080/ "$ATTIC_TOKEN"
             attic push "attic:$ATTIC_CACHE" "$OUT"
           '

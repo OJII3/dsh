@@ -1,6 +1,11 @@
 {
   description = "DeepSeek Harness (dsh) packaged for Nix";
 
+  nixConfig = {
+    extra-substituters = [ "https://attic-march7th.ojii3.dev/dsh" ];
+    extra-trusted-public-keys = [ "dsh:jtVNNzZh0VZhkSoY8z5Ad6dIP7177dOwNWgc7HY8LDw=" ];
+  };
+
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
   outputs =
