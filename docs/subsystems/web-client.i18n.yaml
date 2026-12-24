@@ -33,8 +33,14 @@
   en: c2666c90d95b5d39
   zh: b66dbda6c4de0b93
 /web-client-architecture/reading-reminders:
-  en: e0ae99c33ffa7684
-  zh: 2664ce5c6fe2f91e
+  en: 392318306f55fc8b
+  zh: 9bb80ffa7d2fb4c4
+/web-client-architecture/reading-reminders/sessionpushinfo:
+  en: 7723ee9d455cab11
+  zh: 27025d9e879c8c18
+/web-client-architecture/reading-reminders/sessionpushsubscriberequest:
+  en: 9e09d39ca4eb96b5
+  zh: 3c28cdd1e9d49034
 /web-client-architecture/reading-reminders/sessionreadstate:
   en: 62e6bfae05af614a
   zh: cbd33ee7b57ac723

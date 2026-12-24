@@ -10,13 +10,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apply, inject } from '../src/client/index.ts'
 import { NOTIFICATION_OPEN_EVENT } from '../src/client/clicks.ts'
 import { en } from '../src/client/locales.ts'
-import { apply as hostApply } from '../src/index.ts'
 
 const first = SessionId('first')
 const untitled = SessionId('untitled')
 const unlisted = SessionId('unlisted')
 const roots: Context[] = []
 const restorers: (() => void)[] = []
+
+async function flush(): Promise<void> {
+  for (let index = 0; index < 16; index += 1) await Promise.resolve()
+}
 
 function defineProperty(target: object, key: string, value: unknown): void {
   const previous = Object.getOwnPropertyDescriptor(target, key)
@@ -48,7 +51,7 @@ function pending(key: string, kind: string): SessionPendingInteraction {
   return { key, kind, sessionId: first } as SessionPendingInteraction
 }
 
-function bench(options: { supported?: boolean } = {}) {
+function bench(options: { supported?: boolean; push?: boolean } = {}) {
   const supported = options.supported ?? true
   const instances: FakeNotification[] = []
   class FakeNotification {
@@ -67,9 +70,25 @@ function bench(options: { supported?: boolean } = {}) {
   }
   vi.stubGlobal('Notification', supported ? FakeNotification : undefined)
   const showNotification = vi.fn(async () => {})
+  const subscription = {
+    endpoint: 'https://push.example.test/applied',
+    expirationTime: null,
+    options: { applicationServerKey: new Uint8Array([1, 2, 3]).buffer },
+    toJSON: () => ({
+      endpoint: 'https://push.example.test/applied',
+      expirationTime: null,
+      keys: { p256dh: 'p256dh', auth: 'auth' },
+    }),
+    unsubscribe: vi.fn(async () => true),
+  }
+  const pushManager = {
+    getSubscription: vi.fn(async () => options.push === true ? subscription : null),
+    subscribe: vi.fn(async () => subscription),
+  }
   const worker = new EventTarget() as EventTarget & { getRegistration: () => Promise<unknown> }
-  worker.getRegistration = vi.fn(async () => ({ showNotification }))
+  worker.getRegistration = vi.fn(async () => ({ showNotification, pushManager }))
   defineProperty(window.navigator, 'serviceWorker', worker)
+  if (options.push === true) defineProperty(window, 'PushManager', function PushManager() {})
   window.localStorage.clear()
 
   const ctx = new Context()
@@ -98,7 +117,23 @@ function bench(options: { supported?: boolean } = {}) {
   const t = vi.fn((key: string) => (en as Record<string, string>)[key] ?? key)
   const register = vi.fn(() => () => {})
   const localeRegister = vi.fn(() => () => {})
-  ctx.provide('locale', { register: localeRegister, bind: vi.fn(() => t) } as never)
+  ctx.provide('locale', {
+    register: localeRegister,
+    bind: vi.fn(() => t),
+    getLocale: () => ({ active: 'en', locales: [], revision: 0 }),
+    subscribe: () => () => {},
+  } as never)
+  const pushRemote = {
+    info: vi.fn(async () => ({ ok: true as const, value: options.push === true
+      ? { enabled: true, publicKey: 'AQID' }
+      : { enabled: false, publicKey: null, reason: 'disabled' as const } })),
+    subscribe: vi.fn(async () => ({ ok: true as const, value: undefined })),
+    unsubscribe: vi.fn(async () => ({ ok: true as const, value: undefined })),
+  }
+  ctx.provide('remote', { sessionPush: pushRemote } as never)
+  ctx.provide('remoteAccess', {
+    whenAccess: (_action: string, callback: () => (() => void)) => callback(),
+  } as never)
   const registrations: { options: Record<string, unknown>; component: unknown }[] = []
   const slotsInject = vi.fn((_name: string, factory: () => (() => void)) => factory())
   ctx.provide('slots', {
@@ -110,7 +145,7 @@ function bench(options: { supported?: boolean } = {}) {
   } as never)
   return {
     ctx, statusStore, readyStore, openSession, t, registrations, slotsInject,
-    localeRegister, showNotification, worker, instances, FakeNotification,
+    localeRegister, showNotification, worker, instances, FakeNotification, pushRemote,
   }
 }
 
@@ -123,9 +158,11 @@ afterEach(async () => {
 })
 
 describe('ui-session-notifications apply', () => {
-  it('keeps the Host entry inert and declares its browser dependencies', () => {
-    expect(() => { hostApply() }).not.toThrow()
-    expect(inject).toEqual(['sessions', 'slots', 'locale', 'uiSession', 'uiSession:sessionStatus', 'uiWorkspace'])
+  it('declares its browser dependencies', () => {
+    expect(inject).toEqual([
+      'sessions', 'slots', 'locale', 'uiSession', 'uiSession:sessionStatus', 'uiWorkspace',
+      'remote', 'remote:sessionPush', 'remoteAccess',
+    ])
   })
 
   it('registers the Settings row and notifies for turns, failures, and every input request kind', async () => {
@@ -215,7 +252,7 @@ describe('ui-session-notifications apply', () => {
     apply(b.ctx)
     expect(b.slotsInject).not.toHaveBeenCalled()
     b.statusStore.set(new Map([[first, statusOf(2)]]))
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await flush()
     expect(b.showNotification).not.toHaveBeenCalled()
   })
 
@@ -234,5 +271,108 @@ describe('ui-session-notifications apply', () => {
       expect(b.slotsInject).not.toHaveBeenCalled()
       Reflect.deleteProperty(globalThis, carrier)
     }
+  })
+
+  it('leaves Host-pushed events to Web Push while delivering client-only inputs locally', async () => {
+    const b = bench({ push: true })
+    apply(b.ctx)
+    const registration = b.registrations[0]!
+    const face = (registration.options.inject as () => {
+      hooks: { push: { getSnapshot: () => { state: string } } }
+    })()
+    await vi.waitFor(() => { expect(face.hooks.push.getSnapshot().state).toBe('active') })
+    expect(b.pushRemote.subscribe).toHaveBeenCalledOnce()
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    restorers.push(() => {
+      if (descriptor === undefined) Reflect.deleteProperty(document, 'visibilityState')
+      else Object.defineProperty(document, 'visibilityState', descriptor)
+    })
+    b.statusStore.set(new Map([
+      [first, statusOf(2)],
+      [untitled, statusOf(1)],
+      [unlisted, statusOf(1)],
+    ]))
+    await flush()
+    expect(b.showNotification).not.toHaveBeenCalled()
+    b.statusStore.set(new Map([
+      [first, statusOf(2, { pendingInteraction: pending('approval:1', 'approval') })],
+      [untitled, statusOf(1)],
+      [unlisted, statusOf(1)],
+    ]))
+    await flush()
+    expect(b.showNotification).not.toHaveBeenCalled()
+    b.statusStore.set(new Map([
+      [first, statusOf(2, { pendingInteraction: pending('custom:1', 'custom') })],
+      [untitled, statusOf(1)],
+      [unlisted, statusOf(1)],
+    ]))
+    await vi.waitFor(() => {
+      expect(b.showNotification).toHaveBeenCalledWith('First session', expect.objectContaining({
+        body: en['notification.input'],
+      }))
+    })
+  })
+
+  it('does not duplicate Host-pushed events locally while visible and Web Push is active', async () => {
+    const b = bench({ push: true })
+    apply(b.ctx)
+    const registration = b.registrations[0]!
+    const face = (registration.options.inject as () => {
+      hooks: { push: { getSnapshot: () => { state: string } } }
+    })()
+    await vi.waitFor(() => { expect(face.hooks.push.getSnapshot().state).toBe('active') })
+    b.statusStore.set(new Map([
+      [first, statusOf(2)],
+      [untitled, statusOf(1)],
+      [unlisted, statusOf(1)],
+    ]))
+    await flush()
+    expect(b.showNotification).not.toHaveBeenCalled()
+  })
+
+  it.each(['retrying', 'unavailable', 'error'] as const)(
+    'delivers Host-pushed events locally while Web Push is %s',
+    async (state) => {
+      const b = bench({ push: true })
+      apply(b.ctx)
+      const registration = b.registrations[0]!
+      const face = (registration.options.inject as () => {
+        hooks: { push: { getSnapshot: () => { state: string }; set: (snapshot: { state: string; installHint: boolean }) => void } }
+      })()
+      await vi.waitFor(() => { expect(face.hooks.push.getSnapshot().state).toBe('active') })
+      face.hooks.push.set({ state, installHint: false })
+      b.statusStore.set(new Map([
+        [first, statusOf(2)],
+        [untitled, statusOf(1)],
+        [unlisted, statusOf(1)],
+      ]))
+      await vi.waitFor(() => {
+        expect(b.showNotification).toHaveBeenCalledWith('First session', expect.objectContaining({
+          body: en['notification.turnCompleted'],
+        }))
+      })
+    },
+  )
+
+  it('keeps the local path for Host-pushed events when Web Push is not active', async () => {
+    const b = bench()
+    apply(b.ctx)
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    restorers.push(() => {
+      if (descriptor === undefined) Reflect.deleteProperty(document, 'visibilityState')
+      else Object.defineProperty(document, 'visibilityState', descriptor)
+    })
+    b.statusStore.set(new Map([
+      [first, statusOf(2)],
+      [untitled, statusOf(1)],
+      [unlisted, statusOf(1)],
+    ]))
+    await vi.waitFor(() => {
+      expect(b.showNotification).toHaveBeenCalledWith('First session', expect.objectContaining({
+        body: en['notification.turnCompleted'],
+      }))
+    })
   })
 })

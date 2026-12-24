@@ -46,9 +46,9 @@
     - button "Edit shortcuts"
   - region "Notifications":
     - heading "Notifications" [level=3]
-    - text: Desktop notifications Notify this device when a turn finishes or a Session needs your input.
+    - text: Session notifications Notify this device when a turn finishes or a Session needs your input. Background notifications require the Host to be running.
     - alert: Notifications are blocked for this site in your browser settings. Allow them there, then try again.
-    - switch "Desktop notifications" [disabled]
+    - switch "Session notifications" [disabled]
   - region "Data management":
     - heading "Data management" [level=3]
     - text: Upload session log when using the official model API Help improve DeepSeek models and products.

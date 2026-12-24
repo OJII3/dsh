@@ -191,6 +191,11 @@ describe('planReviewOf', () => {
       ...questions()[0] as object, intent: { kind: 'plan-review', approve: 'Ship it' },
     }]],
     ['an intent with no options at all', () => [{ ...questions()[0] as object, options: undefined }]],
+    ['an empty option list', () => [{ ...questions()[0] as object, options: [] }]],
+    ['an intent that is not a plan review', () => [{
+      ...questions()[0] as object,
+      intent: { kind: 'approval', approve: 'Approve' },
+    }]],
     // Two buttons cannot send a third label or a combination, and the generic
     // flow can: an intent never costs the user a reachable answer.
     ['a third option the card could not offer', () => [{

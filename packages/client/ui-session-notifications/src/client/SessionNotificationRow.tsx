@@ -6,11 +6,15 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 // Type-only: declares the `settings.general.group.notifications.item` slot.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { SessionNotificationSnapshot } from './source.ts'
+import type { SessionPushSnapshot } from './push.ts'
 import css from './SessionNotificationRow.module.css'
 
 /** Browser notification preference and permission observed by the settings row. */
 export interface SessionNotificationRowInjected {
-  hooks: { notifications: ObservableSnapshot<SessionNotificationSnapshot> }
+  hooks: {
+    notifications: ObservableSnapshot<SessionNotificationSnapshot>
+    push: ObservableSnapshot<SessionPushSnapshot>
+  }
   setEnabled(enabled: boolean): Promise<void>
 }
 
@@ -25,8 +29,9 @@ export type SessionNotificationRowProps =
  * @param props - notification state, enablement action, and localized copy.
  * @returns the General Settings row.
  */
-export function SessionNotificationRow({ useNotifications, setEnabled, t }: SessionNotificationRowProps) {
+export function SessionNotificationRow({ useNotifications, usePush, setEnabled, t }: SessionNotificationRowProps) {
   const state = useNotifications(value => value)
+  const push = usePush(value => value)
   const changeEnabled = useCallback((next: boolean): void => { void setEnabled(next) }, [setEnabled])
   const blocked = state.permission === 'denied'
   const checked = state.enabled && state.permission === 'granted'
@@ -35,6 +40,9 @@ export function SessionNotificationRow({ useNotifications, setEnabled, t }: Sess
     <div className={css.text}>
       <div className={css.title}>{t('settings.title')}</div>
       <div className={css.description}>{t('settings.description')}</div>
+      {push.state === 'active' && <div className={css.hint}>{t('settings.push.active')}</div>}
+      {(push.state === 'error' || push.state === 'retrying') && <div className={css.error} role="alert">{t('settings.push.error')}</div>}
+      {push.installHint && <div className={css.hint}>{t('settings.push.install')}</div>}
       {blocked && <div className={css.error} role="alert">{t('settings.blocked')}</div>}
       {state.failed && <div className={css.error} role="alert">{t('settings.failed')}</div>}
     </div>

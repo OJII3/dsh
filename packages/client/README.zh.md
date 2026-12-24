@@ -45,7 +45,7 @@ kind: "package-group"
 | [`ui-slots/`](ui-slots/README.zh.md) | 定义类型化扩展 Slots 与可复用 Component Factory | — |
 | [`ui-session/`](ui-session/README.zh.md) | 把会话控制器状态适配为标准 Slot source 与钩子 | — |
 | [`ui-session-status/`](ui-session-status/README.zh.md) | 在宿主内存中保存阅读提醒，并把运行状态、生效的待交互请求和共享提醒汇总为会话状态表，通过 `useSessionStatus` 提供 | `ctx.sessionStatus` / `ctx.uiSession.sessionStatus` |
-| [`ui-session-notifications/`](ui-session-notifications/README.zh.md) | 为已结束的回合和等待输入的会话显示浏览器通知，并提供常规设置中的通知开关 | — |
+| [`ui-session-notifications/`](ui-session-notifications/README.zh.md) | 为已结束的回合和等待输入的会话显示浏览器与 Web Push 通知，并提供常规设置中的通知开关 | — |
 | [`ui-theme/`](ui-theme/README.zh.md) | 应用所选颜色主题 | — |
 | [`ui-primitives/`](ui-primitives/README.zh.md) | 提供共享 React 控件、图标与内容渲染器 | — |
 | [`ui-code-viewer/`](ui-code-viewer/README.zh.md) | `code.viewer` Factory 的提供者：带语法高亮、查找与复制的只读 CodeMirror 查看器 | — |

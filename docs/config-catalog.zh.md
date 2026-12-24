@@ -835,6 +835,38 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-client-ui-plugin-manager -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-client-ui-session-notifications -->
+<a id="deepseek-aidsh-client-ui-session-notifications"></a>
+
+## `@deepseek-ai/dsh-client-ui-session-notifications`
+
+- `source`: [`packages/client/ui-session-notifications/src/index.ts`](../packages/client/ui-session-notifications/src/index.ts)
+
+```ts config-catalog
+/** Deployment policy for Host Session Web Push notifications. */
+export interface Config {
+  /** Accept subscriptions and deliver Web Push notifications. Defaults to true. */
+  readonly enabled?: boolean
+  /** VAPID contact claim; `mailto:` or `https:` URL. Defaults to the project repository URL. */
+  readonly subject?: string
+  /** Explicit VAPID public key override; pair with {@link privateKey}, otherwise generated and persisted. */
+  readonly publicKey?: string
+  /** Explicit VAPID private key override; pair with {@link publicKey}. */
+  readonly privateKey?: string
+  /** Directory holding VAPID keys and subscriptions. Defaults to `$DSH_HOME/state/client-ui-session-notifications`. */
+  readonly storageDir?: string
+  /** Maximum retained browser subscriptions. Defaults to 32. */
+  readonly maxSubscriptions?: number
+  /** Maximum UTF-8 bytes of a Session title included in a push payload. Defaults to 120. */
+  readonly titleMaxBytes?: number
+  /** Push-service message retention in seconds. Defaults to 86400. */
+  readonly ttlSeconds?: number
+  /** Push-service request timeout in milliseconds. Defaults to 10000. */
+  readonly sendTimeoutMs?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-client-ui-session-notifications -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-client-ui-settings-account -->
 <a id="deepseek-aidsh-client-ui-settings-account"></a>
 
