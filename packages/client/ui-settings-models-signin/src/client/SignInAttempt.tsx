@@ -24,6 +24,8 @@ export interface SignInAttemptProps {
   readonly answer: ModelSignInFace['answer']
   /** Remote callback withdrawing the attempt. */
   readonly cancel: ModelSignInFace['cancel']
+  /** Opens the page the flow reported, in the tab preopened by the click. */
+  readonly openPage: (url: string) => void
   /** Localized copy. */
   readonly t: (key: ModelsSignInLocaleKey) => string
   /** Called once the attempt settles, with whether it succeeded. */
@@ -50,7 +52,7 @@ function phaseText(view: ModelSignInAttemptView | null, t: SignInAttemptProps['t
  * @returns the attempt panel.
  */
 export function SignInAttempt(props: SignInAttemptProps): ReactNode {
-  const { attemptId, poll, answer, cancel, t, onSettled, onClose } = props
+  const { attemptId, poll, answer, cancel, openPage, t, onSettled, onClose } = props
   const [view, setView] = useState<ModelSignInAttemptView | null>(null)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -96,6 +98,13 @@ export function SignInAttempt(props: SignInAttemptProps): ReactNode {
   const code = view?.notices.slice().reverse().find(notice => notice.code !== undefined)?.code
   const message = view?.notices.at(-1)?.message
   const running = view === null || view.phase === 'starting' || view.phase === 'waiting'
+
+  // The flow reports its authorization page after the click returns, so the
+  // tab preopened during that click is navigated here rather than opened from
+  // this effect, which a popup blocker would refuse.
+  useEffect(() => {
+    if (running && lastUrl !== undefined) openPage(lastUrl)
+  }, [running, lastUrl, openPage])
 
   /** Deliver one answer to the question the flow waits on. */
   async function submit(value: string): Promise<void> {

@@ -7,7 +7,10 @@ import type {} from '../src/client/index.ts'
 import type { ModelSignInFace } from '../src/client/face.ts'
 import type { ModelSignInAttemptView, ModelSignInFlowView } from '../src/types.ts'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const t = (key: string): string => key
 
@@ -32,6 +35,7 @@ const ATTEMPT: ModelSignInAttemptView = {
 
 /** Render one card with a fake face over the given flow. */
 function bench(flows: readonly ModelSignInFlowView[] = [FLOW], configured = false, editing = true) {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
   const list = vi.fn(async () => [...flows])
   const begin = vi.fn(async () => ATTEMPT)
   const poll = vi.fn(async () => ATTEMPT)
@@ -55,7 +59,7 @@ function bench(flows: readonly ModelSignInFlowView[] = [FLOW], configured = fals
     ...face,
   }
   render(<SignInSection {...props as Parameters<typeof SignInSection>[0]} />)
-  return face
+  return { ...face, open }
 }
 
 describe('SignInSection', () => {
@@ -96,11 +100,12 @@ describe('SignInSection', () => {
   })
 
   it('shows the flow question after the sign-in starts', async () => {
-    const { begin, answer } = bench()
+    const { begin, answer, open } = bench()
 
     fireEvent.click(await screen.findByRole('button', { name: 'OpenAI (ChatGPT plan)' }))
 
     expect(await screen.findByText('Select OpenAI Codex login method:')).toBeTruthy()
+    expect(open).toHaveBeenCalledWith('about:blank', '_blank')
     expect(begin).toHaveBeenCalledWith(FLOW.key, 'oauth')
     fireEvent.click(screen.getByRole('button', { name: 'Device code login (headless)' }))
     await waitFor(() => { expect(answer).toHaveBeenCalledWith('attempt-1', 1, 'device_code') })

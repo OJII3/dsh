@@ -6,12 +6,13 @@
  * a composition that never opted into an account sign-in shows no trace of it.
  */
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: the Models page's SlotMap merge and the provider-card owner props.
 import type {} from '@deepseek-ai/dsh-client-ui-settings-models/client'
 import { SignInAttempt } from './SignInAttempt.tsx'
+import { SignInBrowserTab } from './browser-tab.ts'
 import type { ModelSignInFace } from './face.ts'
 import type { ModelSignInFlowView } from '../types.ts'
 import css from './SignInSection.module.css'
@@ -67,6 +68,9 @@ export function SignInSection(props: SignInSectionProps): ReactNode {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<'read' | 'start' | null>(null)
   const [confirmed, setConfirmed] = useState(false)
+  const tabRef = useRef<SignInBrowserTab | null>(null)
+  if (tabRef.current === null) tabRef.current = new SignInBrowserTab()
+  const tab = tabRef.current
   const flow = flows?.find(candidate => candidate.provider === provider.provider)
   // Only an account sign-in belongs here: an API-key method is the card's
   // own key field, and repeating it as a button would offer the same write twice.
@@ -88,12 +92,14 @@ export function SignInSection(props: SignInSectionProps): ReactNode {
   /** Start the flow's preferred method. */
   async function start(): Promise<void> {
     if (flow === undefined || oauth === undefined) return
+    tab.begin()
     setBusy(true)
     setFailed(null)
     try {
       const attempt = await props.begin(flow.key, oauth.id)
       setAttemptId(attempt.id)
     } catch {
+      tab.dispose()
       setFailed('start')
     } finally {
       setBusy(false)
@@ -101,10 +107,14 @@ export function SignInSection(props: SignInSectionProps): ReactNode {
   }
 
   /** Close the attempt panel without changing the stored record. */
-  const closeAttempt = useCallback((): void => { setAttemptId(null) }, [])
+  const closeAttempt = useCallback((): void => {
+    tab.dispose()
+    setAttemptId(null)
+  }, [tab])
 
   /** Finish one attempt: close it, welcome a first sign-in, and re-read the flows. */
   const settleAttempt = useCallback((succeeded: boolean): void => {
+    tab.dispose(succeeded)
     setAttemptId(null)
     if (succeeded && flow !== undefined) {
       const welcomed = welcomedBefore(flow.key)
@@ -112,7 +122,10 @@ export function SignInSection(props: SignInSectionProps): ReactNode {
       setConfirmed(!welcomed)
     }
     void refresh()
-  }, [refresh, flow])
+  }, [tab, refresh, flow])
+
+  /** Send the preopened tab to the page the flow reported. */
+  const openPage = useCallback((url: string): void => { tab.open(url) }, [tab])
 
   /** Forget the stored credential record. */
   async function signOut(): Promise<void> {
@@ -180,6 +193,7 @@ export function SignInSection(props: SignInSectionProps): ReactNode {
             poll={props.poll}
             answer={props.answer}
             cancel={props.cancel}
+            openPage={openPage}
             t={t}
             onClose={closeAttempt}
             onSettled={settleAttempt}
