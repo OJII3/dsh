@@ -23,6 +23,7 @@ function viewOf(patch: Partial<ModelSignInAttemptView>): ModelSignInAttemptView 
 function bench(view: ModelSignInAttemptView) {
   const answer = vi.fn(async () => view)
   const cancel = vi.fn(async () => view)
+  const openPage = vi.fn()
   const onSettled = vi.fn()
   render(
     <SignInAttempt
@@ -30,12 +31,13 @@ function bench(view: ModelSignInAttemptView) {
       poll={async () => view}
       answer={answer}
       cancel={cancel}
+      openPage={openPage}
       t={t}
       onSettled={onSettled}
       onClose={() => {}}
     />,
   )
-  return { answer, cancel, onSettled }
+  return { answer, cancel, openPage, onSettled }
 }
 
 describe('SignInAttempt', () => {
@@ -69,9 +71,10 @@ describe('SignInAttempt', () => {
   })
 
   it('shows the flow notice and the page a browser step needs', async () => {
-    bench(viewOf({}))
+    const { openPage } = bench(viewOf({}))
 
     expect(await screen.findByText('A browser window should open.')).toBeTruthy()
     expect((await screen.findByRole('link', { name: 'openPage' })).getAttribute('href')).toBe('https://auth.example/start')
+    expect(openPage).toHaveBeenCalledWith('https://auth.example/start')
   })
 })
