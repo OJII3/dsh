@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notificaciones de sesión",
+    "description": "Envía notificaciones del navegador cuando finaliza un turno o una sesión espera tu entrada."
+  }
+}

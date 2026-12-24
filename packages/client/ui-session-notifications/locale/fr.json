@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notifications de session",
+    "description": "Envoie des notifications du navigateur lorsqu’un tour se termine ou qu’une session attend votre saisie."
+  }
+}

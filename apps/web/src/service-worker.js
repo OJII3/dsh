@@ -12,6 +12,7 @@ const VERSION = '__DSH_BUILD_VERSION__'
 const CACHE_PREFIX = 'dsh-web-shell-'
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`
 const OFFLINE_URL = new URL('./offline.html', self.location.href).href
+const NOTIFICATION_OPEN_EVENT = 'dsh:session-notification'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -46,6 +47,50 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(request))
   }
 })
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const data = event.notification.data
+  const sessionId = typeof data === 'object' && data !== null
+    && typeof data.sessionId === 'string' && data.sessionId !== ''
+    ? data.sessionId
+    : undefined
+  event.waitUntil(openNotificationTarget(sessionId))
+})
+
+/**
+ * Focus the application window and forward the notification's Session, or
+ * open a new window linked to that Session when no window exists.
+ * @param sessionId - Session to open, when the notification carried one.
+ * @returns completion of focus or window opening.
+ */
+async function openNotificationTarget(sessionId) {
+  const scope = new URL(self.registration.scope)
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const candidates = windows.filter((client) => {
+    try {
+      const url = new URL(client.url)
+      return url.origin === scope.origin && url.pathname.startsWith(scope.pathname)
+    } catch (invalidClientUrl) {
+      // A client with an unparseable URL is unrelated to this application scope.
+      return false
+    }
+  })
+  const target = candidates.find(client => client.focused) ?? candidates[0]
+  if (target !== undefined) {
+    try {
+      await target.focus()
+    } catch (focusError) {
+      // The page still receives the message when the browser refuses focus.
+      console.warn('[service-worker] Could not focus a notification target:', focusError)
+    }
+    target.postMessage({ type: NOTIFICATION_OPEN_EVENT, sessionId })
+    return
+  }
+  const url = new URL(self.registration.scope)
+  if (sessionId !== undefined) url.hash = `session=${encodeURIComponent(sessionId)}`
+  await self.clients.openWindow(url.href)
+}
 
 /**
  * Forward the top-level navigation to the network and show the cached offline

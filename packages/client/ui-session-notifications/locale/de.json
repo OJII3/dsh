@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sitzungsbenachrichtigungen",
+    "description": "Sendet Browsernachrichten, wenn ein Durchlauf endet oder eine Sitzung auf deine Eingabe wartet."
+  }
+}
