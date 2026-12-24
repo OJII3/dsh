@@ -31,4 +31,19 @@ jobs:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build dsh
-        run: nix build --no-link --print-out-paths .#dsh
+        id: build
+        run: echo "out=$(nix build --no-link --print-out-paths .#dsh)" >> "$GITHUB_OUTPUT"
+
+      - name: Push to Attic cache
+        if: ${{ vars.ATTIC_SERVER_URL != '' && vars.ATTIC_CACHE != '' }}
+        env:
+          ATTIC_SERVER_URL: ${{ vars.ATTIC_SERVER_URL }}
+          ATTIC_CACHE: ${{ vars.ATTIC_CACHE }}
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+          OUT: ${{ steps.build.outputs.out }}
+        run: |
+          nix shell --inputs-from . nixpkgs#attic-client -c bash -eu -c '
+            test -n "$ATTIC_TOKEN"
+            attic login attic "$ATTIC_SERVER_URL" "$ATTIC_TOKEN"
+            attic push "attic:$ATTIC_CACHE" "$OUT"
+          '
