@@ -464,6 +464,11 @@
     - id: ui-workspace
       name: '@deepseek-ai/dsh-client-ui-workspace'
 
+    # Browser notifications for completed turns and Session input requests,
+    # with the General Settings notification preference.
+    - id: ui-session-notifications
+      name: '@deepseek-ai/dsh-client-ui-session-notifications'
+
     # Both picking surfaces register their Component Factory in every browser,
     # independent of which backend the Host mounted; directory-picker-auto's
     # browser half fills the workspace directory flows with the matching one.

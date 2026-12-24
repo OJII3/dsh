@@ -18,6 +18,8 @@ export interface SessionStatus {
   readonly running: boolean | undefined
   /** Highest-precedence domain request currently awaiting user interaction. */
   readonly pendingInteraction: SessionPendingInteraction | undefined
+  /** Latest turn whose end the Host reading record reports; absent until such a record arrives. */
+  readonly completedTurn?: number
   /**
    * Host-confirmed unread completion or explicit unread mark; an unacknowledged completion of the open Session the
    * visible, focused main view retains is not shown until the view leaves it.
@@ -190,6 +192,7 @@ export class UiSessionStatus extends Service implements HostObservable<SessionSt
       next.set(id, {
         running: this.running.get(id),
         pendingInteraction: pending.get(id),
+        ...(record === undefined ? {} : { completedTurn: record.completedTurn }),
         completionUnread: unread,
         completionFailed: unread && record.failed,
       })
@@ -229,6 +232,7 @@ function sameSessionStatus(left: SessionStatusSnapshot, right: SessionStatusSnap
     if (candidate === undefined
       || candidate.running !== status.running
       || candidate.pendingInteraction !== status.pendingInteraction
+      || candidate.completedTurn !== status.completedTurn
       || candidate.completionUnread !== status.completionUnread
       || candidate.completionFailed !== status.completionFailed) return false
   }

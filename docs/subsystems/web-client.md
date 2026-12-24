@@ -92,6 +92,8 @@ There is no monolithic Client `Runtime`, `HostFrame`, `events.mux`, `events.host
 
 [Session status](../../packages/client/ui-session-status/README.md) holds read acknowledgements and explicit unread marks in Host memory, outside the conversation log. Its Host Remote service sends complete reconnect baselines and committed changes; its Client plugin folds them into the `ctx.uiSession.sessionStatus` status table and acknowledges loaded completions in the visible, focused main view. Reading state does not change model history.
 
+Browser notifications are a separate [Session notifications](../../packages/client/ui-session-notifications/README.md) plugin over the same status table. After the reading baseline arrives it notifies for each new completed turn and new input request, skips the visible, focused open Session, and routes notification clicks to the affected Session through the Service Worker. Its per-browser preference is contributed to General Settings and does not enter the Session log or model requests.
+
 ### SessionReadState
 
 A whole reading record names its `sessionId`, latest `completedTurn`, whether that turn `failed` with an execution error this Host observed, acknowledged `readTurn`, and `manualUnread` flag. A Session is unread when the flag is set or its latest ended turn exceeds the acknowledged turn.
