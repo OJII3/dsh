@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session notifications",
+    "description": "Sends browser notifications when a turn finishes or a Session waits for your input."
+  }
+}

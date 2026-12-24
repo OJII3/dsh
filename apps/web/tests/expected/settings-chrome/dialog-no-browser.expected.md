@@ -44,6 +44,11 @@
     - text: Keyboard shortcuts
     - paragraph: View and edit available shortcuts and input actions
     - button "Edit shortcuts"
+  - region "Notifications":
+    - heading "Notifications" [level=3]
+    - text: Desktop notifications Notify this device when a turn finishes or a Session needs your input.
+    - alert: Notifications are blocked for this site in your browser settings. Allow them there, then try again.
+    - switch "Desktop notifications" [disabled]
   - region "Data management":
     - heading "Data management" [level=3]
     - text: Upload session log when using the official model API Help improve DeepSeek models and products.

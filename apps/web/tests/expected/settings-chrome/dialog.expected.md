@@ -44,6 +44,11 @@
     - text: 快捷键
     - paragraph: 查看和编辑当前可用的快捷键和输入操作
     - button "编辑快捷键"
+  - region "通知":
+    - heading "通知" [level=3]
+    - text: 桌面通知 回合结束时，或会话需要你输入时，向此设备发送浏览器通知。
+    - alert: 此站点已在浏览器设置中阻止通知。请在浏览器设置中允许后重试。
+    - switch "桌面通知" [disabled]
   - region "数据管理":
     - heading "数据管理" [level=3]
     - text: 在使用官方模型 API 时上传 Session Log 帮助改进 DeepSeek 模型与产品

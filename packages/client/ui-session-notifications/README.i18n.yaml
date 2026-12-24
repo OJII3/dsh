@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-session-notifications/README.md
+/:
+  en: d61c2b6fef032145
+  zh: fff44a3941eff4f2
+/deepseek-ai-dsh-client-ui-session-notifications:
+  en: 81338e9975001ced
+  zh: a2eea72b63b7cd77
+/deepseek-ai-dsh-client-ui-session-notifications/summary:
+  en: f8c52010258c4ef2
+  zh: 0d68ce1a7819dd2f
+/deepseek-ai-dsh-client-ui-session-notifications/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 7b30b973a849247d
+/deepseek-ai-dsh-client-ui-session-notifications/use-this-package:
+  en: cb8308811c5d1981
+  zh: 638de24e09e5b15f
+/deepseek-ai-dsh-client-ui-session-notifications/use-this-package/the-notification-preference:
+  en: bea062e0654b6000
+  zh: 1e86903ed5cb3bb3
+/deepseek-ai-dsh-client-ui-session-notifications/understand-the-implementation:
+  en: f94cee1bfe0bca95
+  zh: a1e3ac0c02cc0b0c
+/deepseek-ai-dsh-client-ui-session-notifications/further-exploration:
+  en: cab939bec12ccf41
+  zh: df86acffa8c29e73
+/deepseek-ai-dsh-client-ui-session-notifications/model-experience:
+  en: 1334dca1dd324666
+  zh: 7c144c23d09c6c75
+/deepseek-ai-dsh-client-ui-session-notifications/model-experience/kv-cache-effect:
+  en: 7593cf5d0d2cedd6
+  zh: 6c9e01d76d7ff3c7
+/deepseek-ai-dsh-client-ui-session-notifications/known-limitations-and-deferred-work:
+  en: f1bf62ca0494e1d1
+  zh: ed07218d55afc3af
+/deepseek-ai-dsh-client-ui-session-notifications/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e88aeb617ffb74ea
