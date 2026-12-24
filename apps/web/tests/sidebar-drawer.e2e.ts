@@ -382,6 +382,23 @@ it('overlays the conversation and closes after navigation without losing its sid
       await page.touchscreen.tap(370, 420)
       await drawer.waitFor({ state: 'hidden' })
       await opener.click()
+      await drawer.waitFor()
+      await expect.poll(async () => (await drawer.boundingBox())?.x).toBe(0)
+      const swipeSession = await page.context().newCDPSession(page)
+      try {
+        const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: { x: number; y: number }): Promise<void> => {
+          await swipeSession.send('Input.dispatchTouchEvent', { type, touchPoints: point === undefined ? [] : [point] })
+        }
+        await touch('touchStart', { x: 240, y: 420 })
+        for (let step = 1; step <= 5; step += 1) {
+          await touch('touchMove', { x: 240 - step * 40, y: 420 })
+        }
+        await touch('touchEnd')
+      } finally {
+        await swipeSession.detach()
+      }
+      await drawer.waitFor({ state: 'hidden' })
+      await opener.click()
       await page.keyboard.press('Escape')
       await drawer.waitFor({ state: 'hidden' })
       expect(await opener.evaluate(el => el === document.activeElement)).toBe(true)
@@ -596,7 +613,7 @@ it('overlays the conversation and closes after navigation without losing its sid
       const result = [
         '390px: closed sidebar has no rail; main width 390px',
         'open: main geometry retained; background inert; no resize handle',
-        'close: Session navigation, Plugins navigation, mask and Escape',
+        'close: Session navigation, Plugins navigation, mask, left touch swipe and Escape',
         'retained: sidebar DOM and opener focus',
         '768px: 56px rail; main width 712px; drawer focus transfers to the rail toggle',
         'breakpoint motion: collapsed rail hides immediately and returns compact without crossfades; expanded sidebar and explicit toggles retain their slides',

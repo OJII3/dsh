@@ -921,6 +921,96 @@ describe('sidebar drawer', () => {
     expect(frame.hasAttribute('data-sidebar-swiping')).toBe(false)
   })
 
+  it('closes the open drawer on a left touch swipe across the drawer', () => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    expect(sidebarOwner().collapsed).toBe(false)
+    swipe(getByTestId('sidebar-content'), 200, 30, 100, 100, 1000)
+    expect(sidebarOwner().collapsed).toBe(true)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(false)
+  })
+
+  it('follows the finger while closing and restores the open drawer when the touch is cancelled', () => {
+    frameWidth = 390
+    const { frame, instance, sidebarOwner, getByTestId } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    const drawer = getByTestId('sidebar-content')
+    const sidebar = drawer.parentElement!
+    const mask = frame.querySelector<HTMLElement>('[data-sidebar-mask]')!
+    const now = vi.spyOn(performance, 'now')
+    now.mockReturnValue(0)
+    try {
+      act(() => {
+        touch(drawer, 'touchstart', [{ identifier: 7, clientX: 250, clientY: 100 }])
+        touch(drawer, 'touchmove', [{ identifier: 7, clientX: 110, clientY: 100 }])
+      })
+      expect(frame.hasAttribute('data-sidebar-swiping')).toBe(true)
+      expect(sidebar.style.transform).toBe('translateX(-50%)')
+      expect(mask.style.opacity).toBe('0.5')
+      act(() => { touch(drawer, 'touchcancel', [{ identifier: 7, clientX: 110, clientY: 100 }]) })
+      expect(frame.hasAttribute('data-sidebar-swiping')).toBe(false)
+      expect(sidebar.style.transform).toBe('')
+      expect(mask.style.opacity).toBe('')
+      expect(sidebarOwner().collapsed).toBe(false)
+    } finally {
+      now.mockRestore()
+    }
+  })
+
+  it('closes the open drawer on a fast left fling before half travel', () => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    swipe(getByTestId('sidebar-content'), 200, 150, 100, 100, 50)
+    expect(sidebarOwner().collapsed).toBe(true)
+  })
+
+  it('keeps the drawer open on a fast right fling after dragging past half travel', () => {
+    frameWidth = 390
+    const { frame, instance, sidebarOwner, getByTestId } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    swipePath(getByTestId('sidebar-content'), [
+      { x: 200, y: 100, at: 0 },
+      { x: 30, y: 100, at: 300 },
+      { x: 40, y: 100, at: 320 },
+      { x: 50, y: 100, at: 340 },
+    ])
+    expect(sidebarOwner().collapsed).toBe(false)
+    expect(frame.hasAttribute('data-sidebar-swiping')).toBe(false)
+  })
+
+  it.each([
+    ['vertical swipe', 200, 200, 100, 240],
+    ['right swipe', 100, 260, 100, 100],
+    ['short swipe', 200, 170, 100, 100],
+  ] as const)('does not close the open drawer on a %s', (_label, fromX, toX, fromY, toY) => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    swipe(getByTestId('sidebar-content'), fromX, toX, fromY, toY)
+    expect(sidebarOwner().collapsed).toBe(false)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(true)
+  })
+
+  it('leaves a leftward swipe to a horizontally scrolled element in the drawer', () => {
+    frameWidth = 390
+    const { instance, sidebarOwner, getByTestId } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    const drawer = getByTestId('sidebar-content')
+    const scroller = document.createElement('div')
+    scroller.style.overflowX = 'auto'
+    Object.defineProperties(scroller, {
+      scrollLeft: { value: 0, configurable: true },
+      scrollWidth: { value: 200, configurable: true },
+      clientWidth: { value: 100, configurable: true },
+    })
+    drawer.appendChild(scroller)
+    swipe(scroller, 200, 30, 100, 100, 100)
+    expect(sidebarOwner().collapsed).toBe(false)
+    expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(true)
+  })
+
   it('expands the collapsed rail on a right touch swipe', () => {
     frameWidth = 900
     const { instance, sidebarOwner, getByTestId } = mountFrame()
