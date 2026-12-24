@@ -76,15 +76,21 @@ type SwipeGesture = {
 }
 
 /**
- * Whether a rightward touch that begins inside a horizontally scrolled element
- * should pan that element instead of opening the sidebar.
+ * Whether a horizontal touch that begins inside a scrollable element should pan
+ * that element instead of driving the drawer. `direction` is the finger travel:
+ * 1 for rightward and -1 for leftward.
  */
-function rightSwipePansScroll(target: EventTarget | null, boundary: HTMLElement | null): boolean {
+function swipePansScroll(target: EventTarget | null, boundary: HTMLElement | null, direction: 1 | -1): boolean {
   let node = target instanceof Element ? target : null
   while (node !== null && node !== boundary) {
-    if (node.scrollLeft > 0 && node.scrollWidth > node.clientWidth) {
+    if (node.scrollWidth > node.clientWidth) {
       const overflowX = getComputedStyle(node).overflowX
-      if (overflowX === 'auto' || overflowX === 'scroll') return true
+      if (overflowX === 'auto' || overflowX === 'scroll') {
+        const pans = direction === 1
+          ? node.scrollLeft > 0
+          : node.scrollLeft < node.scrollWidth - node.clientWidth
+        if (pans) return true
+      }
     }
     node = node.parentElement
   }
@@ -309,8 +315,9 @@ export function AppFrame({
   const onRightbarDrag = useCallback((dx: number) => {
     actions.setRightbar(rightbarBase.current - dx)
   }, [actions])
-  const swipeOpen = sidebarOccupied && sidebarCollapsed
+  const swipeEnabled = sidebarOccupied && (sidebarCollapsed || drawerOpen)
   const centerRef = useRef<HTMLDivElement | null>(null)
+  const sidebarColRef = useRef<HTMLDivElement | null>(null)
   // Drawer progress while the finger is down; null hands the position back to CSS.
   const [drawerSwipe, setDrawerSwipe] = useState<number | null>(null)
   const clearInstantSidebarTransition = useCallback(() => {
@@ -329,14 +336,15 @@ export function AppFrame({
     ? Math.min(layoutInfo.sidebar || SIDEBAR_DEFAULT, Math.max(0, viewport - 48))
     : cols.sidebar
   useEffect(() => {
-    const center = centerRef.current
-    if (center === null || !swipeOpen) return
+    if (!swipeEnabled) return
+    const closing = drawerOpen
+    const target = closing ? sidebarColRef.current : centerRef.current
+    if (target === null) return
     let gesture: SwipeGesture | null = null
     const onTouchStart = (event: TouchEvent) => {
       if (gesture !== null || event.touches.length > 1) return
       const touch = event.changedTouches[0]
       if (touch === undefined) return
-      if (rightSwipePansScroll(event.target, center)) return
       gesture = {
         identifier: touch.identifier,
         startX: touch.clientX,
@@ -358,11 +366,23 @@ export function AppFrame({
           gesture = null
           return
         }
-        if (dx < -SWIPE_SLOP && -dx > Math.abs(dy)) {
+        if (closing) {
+          if (dx > SWIPE_SLOP && dx > Math.abs(dy)) {
+            gesture = null
+            return
+          }
+          if (-dx <= SWIPE_SLOP || -dx <= Math.abs(dy)) return
+        } else {
+          if (dx < -SWIPE_SLOP && -dx > Math.abs(dy)) {
+            gesture = null
+            return
+          }
+          if (dx <= SWIPE_SLOP || dx <= Math.abs(dy)) return
+        }
+        if (swipePansScroll(event.target, target, closing ? -1 : 1)) {
           gesture = null
           return
         }
-        if (dx <= SWIPE_SLOP || dx <= Math.abs(dy)) return
         current.dragging = true
       }
       event.preventDefault()
@@ -373,7 +393,8 @@ export function AppFrame({
       }
       const width = sidebarWidth
       if (width <= 0) return
-      setDrawerSwipe(Math.min(1, Math.max(0, dx / width)))
+      const progress = closing ? 1 + dx / width : dx / width
+      setDrawerSwipe(Math.min(1, Math.max(0, progress)))
     }
     const onTouchEnd = (event: TouchEvent) => {
       const current = gesture
@@ -389,7 +410,7 @@ export function AppFrame({
       }
       if (!current.dragging) return
       const width = sidebarWidth
-      const progress = width <= 0 ? 0 : Math.min(1, Math.max(0, dx / width))
+      const progress = width <= 0 ? 0 : Math.min(1, Math.max(0, closing ? 1 + dx / width : dx / width))
       const now = performance.now()
       const last = current.samples.at(-1)
       const previous = current.samples.at(-2)
@@ -397,9 +418,15 @@ export function AppFrame({
         && now - last.at <= SWIPE_VELOCITY_WINDOW_MS && last.at > previous.at
         ? (last.x - previous.x) / (last.at - previous.at)
         : 0
-      const open = velocity >= SWIPE_FLING_VELOCITY
-        || (velocity > -SWIPE_FLING_VELOCITY && progress >= SWIPE_OPEN_FRACTION)
-      if (open) actions.toggleSidebar()
+      if (closing) {
+        const close = velocity <= -SWIPE_FLING_VELOCITY
+          || (velocity < SWIPE_FLING_VELOCITY && progress <= SWIPE_OPEN_FRACTION)
+        if (close) actions.toggleSidebar()
+      } else {
+        const open = velocity >= SWIPE_FLING_VELOCITY
+          || (velocity > -SWIPE_FLING_VELOCITY && progress >= SWIPE_OPEN_FRACTION)
+        if (open) actions.toggleSidebar()
+      }
       setDrawerSwipe(null)
     }
     const onTouchCancel = () => {
@@ -407,19 +434,19 @@ export function AppFrame({
       gesture = null
       setDrawerSwipe(null)
     }
-    center.addEventListener('touchstart', onTouchStart)
-    center.addEventListener('touchmove', onTouchMove, { passive: false })
-    center.addEventListener('touchend', onTouchEnd)
-    center.addEventListener('touchcancel', onTouchCancel)
+    target.addEventListener('touchstart', onTouchStart)
+    target.addEventListener('touchmove', onTouchMove, { passive: false })
+    target.addEventListener('touchend', onTouchEnd)
+    target.addEventListener('touchcancel', onTouchCancel)
     return () => {
       if (gesture !== null) setDrawerSwipe(null)
       gesture = null
-      center.removeEventListener('touchstart', onTouchStart)
-      center.removeEventListener('touchmove', onTouchMove)
-      center.removeEventListener('touchend', onTouchEnd)
-      center.removeEventListener('touchcancel', onTouchCancel)
+      target.removeEventListener('touchstart', onTouchStart)
+      target.removeEventListener('touchmove', onTouchMove)
+      target.removeEventListener('touchend', onTouchEnd)
+      target.removeEventListener('touchcancel', onTouchCancel)
     }
-  }, [actions, clearInstantSidebarTransition, drawer, sidebarWidth, swipeOpen])
+  }, [actions, clearInstantSidebarTransition, drawer, drawerOpen, sidebarWidth, swipeEnabled])
   const sidebarAnimating = animateTracks && !dragging
   const sidebar = useMemo(() => renderSlot('sidebar', {
     collapsed: sidebarCollapsed,
@@ -465,7 +492,7 @@ export function AppFrame({
       {drawer && <div className={css.drawerMask} data-sidebar-mask aria-hidden="true"
         style={drawerSwipe === null ? undefined : { opacity: drawerSwipe }}
         onClick={drawerOpen ? () => { actions.toggleSidebar() } : undefined} />}
-      <div className={css.sidebarCol}
+      <div ref={sidebarColRef} className={css.sidebarCol}
         style={drawer
           ? {
             width: sidebarWidth,
