@@ -1,6 +1,7 @@
 /** Browser entry for the Web client. */
 import '@deepseek-ai/dsh-client-ui-theme/brand-font.css'
 import { AppWebEntry, applyIndexInjections } from '@deepseek-ai/dsh-client-web'
+import { installPwaBackEscape } from './pwa-back.ts'
 import { registerServiceWorker } from './register-service-worker.ts'
 
 interface DesktopBootGlobal {
@@ -16,7 +17,10 @@ const reportFailure = (reason: unknown): void => {
   void desktop.failed(reason instanceof Error ? reason.message : String(reason)).catch(console.error)
 }
 
-if (desktop === undefined && liveshareViewer === undefined) registerServiceWorker()
+if (desktop === undefined && liveshareViewer === undefined) {
+  registerServiceWorker()
+  installPwaBackEscape()
+}
 
 try {
   const el = document.getElementById('root')
