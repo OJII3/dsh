@@ -25,7 +25,8 @@ jobs:
     name: plugin compatibility publisher
     # A skipped, cancelled, or unapproved run analyzed nothing.
     if: >-
-      github.event_name == 'workflow_run'
+      github.event.repository.fork == false
+      && github.event_name == 'workflow_run'
       && github.event.workflow_run.event == 'pull_request'
       && !contains(fromJSON('["skipped", "cancelled", "action_required"]'), github.event.workflow_run.conclusion)
     # contents: write stores the preview image as a commit and ref.
@@ -94,7 +95,9 @@ jobs:
 
   prune-previews:
     name: plugin compatibility preview cleanup
-    if: github.event_name == 'schedule'
+    if: >-
+      github.event.repository.fork == false
+      && github.event_name == 'schedule'
     permissions:
       contents: write
     runs-on: ubuntu-24.04
