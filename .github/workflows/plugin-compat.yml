@@ -28,7 +28,8 @@ jobs:
     name: declarations
     # Drafts and title or body edits analyze nothing.
     if: >-
-      !github.event.pull_request.draft
+      github.event.repository.fork == false
+      && !github.event.pull_request.draft
       && (github.event.action != 'edited' || github.event.changes.base.ref.from != null)
     # The repository typecheck is too slow for the 2-vCPU hosted runner.
     runs-on: >-

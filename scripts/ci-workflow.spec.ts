@@ -2540,7 +2540,7 @@ describe('Plugin compatibility workflows', () => {
     const types = workflowJob(analysis, 'types')
     expect(types).toMatchObject({
       'name': 'declarations',
-      'if': "!github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base.ref.from != null)",
+      'if': "github.event.repository.fork == false && !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base.ref.from != null)",
       'timeout-minutes': 30,
       'strategy': { 'fail-fast': false, 'matrix': { side: ['before', 'after'] } },
     })
@@ -2574,7 +2574,7 @@ describe('Plugin compatibility workflows', () => {
     // Runs that analyzed nothing (skipped, superseded, awaiting approval) leave the comments alone.
     const publish = workflowJob(publisher, 'publish')
     expect(publish).toMatchObject({
-      'if': ANALYZED_RUN,
+      'if': `github.event.repository.fork == false && ${ANALYZED_RUN}`,
       'permissions': { 'contents': 'write', 'pull-requests': 'write', 'actions': 'read' },
       'concurrency': { 'group': 'plugin-compat-publish-${{ github.event.workflow_run.display_title }}', 'cancel-in-progress': false },
       'runs-on': 'ubuntu-24.04',
@@ -2622,8 +2622,37 @@ describe('Plugin compatibility workflows', () => {
 
     // The daily run only deletes expired preview refs, with the contents token alone.
     const prune = workflowJob(publisher, 'prune-previews')
-    expect(prune).toMatchObject({ if: "github.event_name == 'schedule'", permissions: { contents: 'write' } })
+    expect(prune).toMatchObject({ if: "github.event.repository.fork == false && github.event_name == 'schedule'", permissions: { contents: 'write' } })
     expect(onlyStep(publisher, 'prune-previews')).toEqual({ uses: CHECK_ACTION, with: { 'command': 'prune', 'node-version': NODE_VERSION } })
+  })
+
+  it('skips the check action on forks', () => {
+    const analysis = loadWorkflow('.github/workflows/plugin-compat.yml')
+    const publisher = loadWorkflow('.github/workflows/plugin-compat-publish.yml')
+    const conditions = [
+      [
+        workflowJob(analysis, 'types').if,
+        { event_name: 'pull_request', event: { action: 'opened', pull_request: { draft: false } } },
+      ],
+      [
+        workflowJob(publisher, 'publish').if,
+        { event_name: 'workflow_run', event: { workflow_run: { event: 'pull_request', conclusion: 'success' } } },
+      ],
+      [
+        workflowJob(publisher, 'prune-previews').if,
+        { event_name: 'schedule', event: {} },
+      ],
+    ] as const
+    for (const [condition, context] of conditions) {
+      if (typeof condition !== 'string') throw new TypeError('plugin-compat jobs must define trigger conditions')
+      const evaluate = (fork: boolean): unknown => runInNewContext(condition, {
+        github: { ...context, event: { ...context.event, repository: { fork } } },
+        contains: (values: string[], item: string) => values.includes(item),
+        fromJSON: JSON.parse,
+      }, { timeout: 1000 })
+      expect(evaluate(false)).toBe(true)
+      expect(evaluate(true)).toBe(false)
+    }
   })
 })
 
