@@ -483,7 +483,8 @@ describe('viewer page startup contract', () => {
       'settings/describe',
       'credentials/describe', 'pluginManager/listPlugins', 'schedule/catalog', 'schedule/create',
       'schedule/deliveryLimits', 'schedule/deleteInactive', 'schedule/edit', 'schedule/history',
-      'schedule/list', 'schedule/run', 'schedule/view', 'agentTeams/setEnabled'] as const
+      'schedule/list', 'schedule/run', 'schedule/view', 'agentTeams/setEnabled',
+      'sessionPush/info', 'sessionPush/subscribe', 'sessionPush/unsubscribe'] as const
     for (const action of ownerOnly) expect(decide(action, GLOBAL)).toEqual(deny('liveshare/read-only'))
     const granted = new Set(grants().flatMap(grant => [...grant.actions]))
     for (const action of ownerOnly) expect(granted.has(action)).toBe(false)
@@ -493,6 +494,17 @@ describe('viewer page startup contract', () => {
     const { decide, grants } = await fixture({ mode })
     const granted = new Set(grants().flatMap(grant => [...grant.actions]))
     for (const action of ['sessionStatus/follow', 'sessionStatus/mark'] as const) {
+      for (const resource of [GLOBAL, session('source'), session('own-child')]) {
+        expect(decide(action, resource)).toEqual(deny('liveshare/read-only'))
+      }
+      expect(granted.has(action)).toBe(false)
+    }
+  })
+
+  it.each(['view', 'write'] as const)('keeps owner Web Push subscriptions private for a %s share', async (mode) => {
+    const { decide, grants } = await fixture({ mode })
+    const granted = new Set(grants().flatMap(grant => [...grant.actions]))
+    for (const action of ['sessionPush/info', 'sessionPush/subscribe', 'sessionPush/unsubscribe'] as const) {
       for (const resource of [GLOBAL, session('source'), session('own-child')]) {
         expect(decide(action, resource)).toEqual(deny('liveshare/read-only'))
       }

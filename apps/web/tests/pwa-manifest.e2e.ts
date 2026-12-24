@@ -104,6 +104,8 @@ it('ships the service worker and offline page with a build-specific cache versio
   expect(worker).toContain("new URL('./offline.html', self.location.href)")
   expect(worker).toContain("startsWith('assets/')")
   expect(worker).toContain("addEventListener('notificationclick'")
+  expect(worker).toContain("addEventListener('push',")
+  expect(worker).toContain("addEventListener('pushsubscriptionchange',")
   expect(worker).toContain("const NOTIFICATION_OPEN_EVENT = 'dsh:session-notification'")
   expect(worker).toContain('type: NOTIFICATION_OPEN_EVENT')
   expect(worker).toContain('url.hash = `session=${encodeURIComponent(sessionId)}`')

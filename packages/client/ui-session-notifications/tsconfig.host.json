@@ -1,0 +1,32 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types",
+    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
+  },
+  "files": [
+    "src/index.ts",
+    "src/errors.ts",
+    "src/types.ts",
+    "src/locales/notification.ts",
+    "src/push-store.ts",
+    "src/question-kind.ts",
+    "src/push-transport.ts",
+    "src/push-delivery.ts",
+    "src/triggers.ts"
+  ],
+  "references": [
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../../vendor/schemastery" },
+    { "path": "../../core/session" },
+    { "path": "../../typert/protocol" },
+    { "path": "../../util/error" },
+    { "path": "../../util/atomic-write" },
+    { "path": "../../util/home-paths" },
+    { "path": "../../boot/app-boot" },
+    { "path": "../../session/session-title" },
+    { "path": "../../interaction/user-approval" },
+    { "path": "../../interaction/user-questions" }
+  ]
+}

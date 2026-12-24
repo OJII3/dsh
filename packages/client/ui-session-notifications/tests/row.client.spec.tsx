@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../src/client/locales.ts'
 import { SessionNotificationRow, type SessionNotificationRowProps } from '../src/client/SessionNotificationRow.tsx'
 import type { SessionNotificationSnapshot } from '../src/client/source.ts'
+import type { SessionPushSnapshot } from '../src/client/push.ts'
 
 afterEach(() => {
   cleanup()
@@ -16,7 +17,7 @@ afterEach(() => {
 
 const t: SessionNotificationRowProps['t'] = key => (en as Record<string, string>)[key] ?? key
 
-function mount(snapshot: Partial<SessionNotificationSnapshot> = {}) {
+function mount(snapshot: Partial<SessionNotificationSnapshot> = {}, push: Partial<SessionPushSnapshot> = {}) {
   const store = createSnapshotStore<SessionNotificationSnapshot>({
     supported: true,
     permission: 'granted',
@@ -25,15 +26,21 @@ function mount(snapshot: Partial<SessionNotificationSnapshot> = {}) {
     failed: false,
     ...snapshot,
   }, { flush: 'sync' })
+  const pushStore = createSnapshotStore<SessionPushSnapshot>({
+    state: 'inactive',
+    installHint: false,
+    ...push,
+  }, { flush: 'sync' })
   const setEnabled = vi.fn(async () => {})
   const props: SessionNotificationRowProps = {
     ...({} as GlobalStandardProps),
     t,
     useNotifications: bindSnapshotSelector(store),
+    usePush: bindSnapshotSelector(pushStore),
     setEnabled,
   }
   const view = render(<SessionNotificationRow {...props} />)
-  return { view, store, setEnabled }
+  return { view, store, pushStore, setEnabled }
 }
 
 describe('SessionNotificationRow', () => {
@@ -80,5 +87,19 @@ describe('SessionNotificationRow', () => {
   it('disables the switch when the browser has no Notification API', () => {
     mount({ supported: false, permission: 'unsupported', enabled: true })
     expect(screen.getByRole('switch', { name: en['settings.title'] }).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('shows background push status, errors, and the iOS install hint', () => {
+    const active = mount({}, { state: 'active' })
+    expect(screen.getByText(en['settings.push.active'])).toBeTruthy()
+    active.view.unmount()
+    const failed = mount({}, { state: 'error' })
+    expect(screen.getByRole('alert').textContent).toBe(en['settings.push.error'])
+    failed.view.unmount()
+    const retrying = mount({}, { state: 'retrying' })
+    expect(screen.getByRole('alert').textContent).toBe(en['settings.push.error'])
+    retrying.view.unmount()
+    mount({}, { state: 'unsupported', installHint: true })
+    expect(screen.getByText(en['settings.push.install'])).toBeTruthy()
   })
 })

@@ -3,38 +3,41 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-session-notifications/README.md
 /:
-  en: d61c2b6fef032145
-  zh: fff44a3941eff4f2
+  en: cef897c39c623f9f
+  zh: 69032a588f79e0b5
 /deepseek-ai-dsh-client-ui-session-notifications:
   en: 81338e9975001ced
   zh: a2eea72b63b7cd77
 /deepseek-ai-dsh-client-ui-session-notifications/summary:
-  en: f8c52010258c4ef2
-  zh: 0d68ce1a7819dd2f
+  en: 775bdace5ac5b548
+  zh: ae1c4b92d1bd35a2
 /deepseek-ai-dsh-client-ui-session-notifications/table-of-contents:
   en: d152484eb41ac6b4
   zh: 7b30b973a849247d
 /deepseek-ai-dsh-client-ui-session-notifications/use-this-package:
-  en: cb8308811c5d1981
-  zh: 638de24e09e5b15f
+  en: 4d15afb5044483f1
+  zh: 62d97b5000247b3d
+/deepseek-ai-dsh-client-ui-session-notifications/use-this-package/host-web-push-service:
+  en: 2c2559dfa4369e8b
+  zh: e07fe1b3da05f3db
 /deepseek-ai-dsh-client-ui-session-notifications/use-this-package/the-notification-preference:
-  en: bea062e0654b6000
-  zh: 1e86903ed5cb3bb3
+  en: 32314b10164c4958
+  zh: 97e07710098ebfca
 /deepseek-ai-dsh-client-ui-session-notifications/understand-the-implementation:
-  en: f94cee1bfe0bca95
-  zh: a1e3ac0c02cc0b0c
+  en: 50b704bcaf63663b
+  zh: b8d9e3e4e249ddc5
 /deepseek-ai-dsh-client-ui-session-notifications/further-exploration:
-  en: cab939bec12ccf41
-  zh: df86acffa8c29e73
+  en: 0834084ff519e2d0
+  zh: b0fc6af69ec23382
 /deepseek-ai-dsh-client-ui-session-notifications/model-experience:
-  en: 1334dca1dd324666
-  zh: 7c144c23d09c6c75
+  en: fb277e4fdf4aa747
+  zh: 65e52cbcd333506c
 /deepseek-ai-dsh-client-ui-session-notifications/model-experience/kv-cache-effect:
   en: 7593cf5d0d2cedd6
   zh: 6c9e01d76d7ff3c7
 /deepseek-ai-dsh-client-ui-session-notifications/known-limitations-and-deferred-work:
-  en: f1bf62ca0494e1d1
-  zh: ed07218d55afc3af
+  en: 4ac358f7ed850e96
+  zh: f99a33b349ab7d96
 /deepseek-ai-dsh-client-ui-session-notifications/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: e88aeb617ffb74ea

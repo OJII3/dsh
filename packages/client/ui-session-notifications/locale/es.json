@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Notificaciones de sesión",
-    "description": "Envía notificaciones del navegador cuando finaliza un turno o una sesión espera tu entrada."
+    "description": "Envía notificaciones del navegador mientras la página está abierta y notificaciones Web Push a navegadores en segundo plano o cerrados mientras el Host está en ejecución."
   }
 }

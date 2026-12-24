@@ -65,7 +65,7 @@ function pageVisible(): boolean {
  * @param sessionId - Session to check.
  * @returns True while the Session body is the foreground view.
  */
-function viewedSession(sessions: Pick<ISessions, 'list' | 'binding'>, sessionId: SessionId): boolean {
+export function viewedSession(sessions: Pick<ISessions, 'list' | 'binding'>, sessionId: SessionId): boolean {
   if (!pageVisible()) return false
   const list = sessions.list.getSnapshot()
   const mainId = Object.values(list.byId).find(row => (row.retainedBy.mainView ?? 0) > 0)?.id
