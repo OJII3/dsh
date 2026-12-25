@@ -60,6 +60,20 @@ function pageVisible(): boolean {
 }
 
 /**
+ * Whether authoritative Session metadata identifies one Session as a subagent child.
+ * A list row's durable origin decides when the row exists; without a row, a resolved
+ * subagent address still identifies one, so a missing row alone proves nothing.
+ */
+function isSubagentSession(
+  sessions: Pick<ISessions, 'list' | 'subagentAddress'>,
+  sessionId: SessionId,
+): boolean {
+  const row = sessions.list.getSnapshot().byId[sessionId]
+  if (row !== undefined) return row.origin === 'subagent'
+  return sessions.subagentAddress(sessionId) !== undefined
+}
+
+/**
  * Whether the visible, focused main view currently shows this Session.
  * @param sessions - Session catalog and bindings.
  * @param sessionId - Session to check.
@@ -75,7 +89,8 @@ export function viewedSession(sessions: Pick<ISessions, 'list' | 'binding'>, ses
 
 /**
  * Observe Session status changes and emit one event per completed turn or new input request,
- * skipping the Session shown in the visible, focused main view and seeding the first snapshot silently.
+ * skipping the Session shown in the visible, focused main view and subagent Sessions, and
+ * seeding the first snapshot silently. Subagent Sessions are not recorded as observed.
  * @param status - Session status table and reading readiness.
  * @param sessions - Session catalog and bindings for current-view suppression.
  * @param emit - receives each notification-worthy event.
@@ -83,7 +98,7 @@ export function viewedSession(sessions: Pick<ISessions, 'list' | 'binding'>, ses
  */
 export function installSessionNotificationWatcher(
   status: SessionNotificationStatus,
-  sessions: Pick<ISessions, 'list' | 'binding'>,
+  sessions: Pick<ISessions, 'list' | 'binding' | 'subagentAddress'>,
   emit: (event: SessionNotificationEvent) => void,
 ): () => void {
   const observed = new Map<SessionId, ObservedSession>()
@@ -97,6 +112,7 @@ export function installSessionNotificationWatcher(
     const snapshot = status.getSnapshot()
     if (!seeded) {
       for (const [id, state] of snapshot) {
+        if (isSubagentSession(sessions, id)) continue
         observed.set(id, {
           completedTurn: state.completedTurn,
           pendingKey: state.pendingInteraction?.key,
@@ -107,6 +123,10 @@ export function installSessionNotificationWatcher(
     }
     const events: SessionNotificationEvent[] = []
     for (const [id, state] of snapshot) {
+      if (isSubagentSession(sessions, id)) {
+        observed.delete(id)
+        continue
+      }
       const previous = observed.get(id)
       if (previous !== undefined
         && state.completedTurn !== undefined

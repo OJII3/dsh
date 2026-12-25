@@ -14,6 +14,7 @@ import { en } from '../src/client/locales.ts'
 const first = SessionId('first')
 const untitled = SessionId('untitled')
 const unlisted = SessionId('unlisted')
+const subagent = SessionId('subagent')
 const roots: Context[] = []
 const restorers: (() => void)[] = []
 
@@ -30,9 +31,10 @@ function defineProperty(target: object, key: string, value: unknown): void {
   })
 }
 
-function row(id: SessionId, title: string) {
+function row(id: SessionId, title: string, origin?: 'subagent') {
   return {
     id, title, displayTitle: title, running: false, retainedBy: {}, blank: false, updatedAt: 1,
+    ...(origin === undefined ? {} : { origin }),
   }
 }
 
@@ -51,7 +53,7 @@ function pending(key: string, kind: string): SessionPendingInteraction {
   return { key, kind, sessionId: first } as SessionPendingInteraction
 }
 
-function bench(options: { supported?: boolean; push?: boolean } = {}) {
+function bench(options: { supported?: boolean; push?: boolean; subagent?: boolean } = {}) {
   const supported = options.supported ?? true
   const instances: FakeNotification[] = []
   class FakeNotification {
@@ -94,17 +96,25 @@ function bench(options: { supported?: boolean; push?: boolean } = {}) {
   const ctx = new Context()
   roots.push(ctx)
   const list = createSnapshotStore<SessionListState>({
-    ids: [first, untitled],
-    byId: { [first]: row(first, 'First session'), [untitled]: row(untitled, '') },
+    ids: options.subagent === true ? [first, untitled, subagent] : [first, untitled],
+    byId: {
+      [first]: row(first, 'First session'),
+      [untitled]: row(untitled, ''),
+      ...(options.subagent === true ? { [subagent]: row(subagent, 'Subagent session', 'subagent') } : {}),
+    },
     phase: 'ready',
     projectionsBySession: {},
   }, { flush: 'sync' })
-  ctx.provide('sessions', { list, binding: () => undefined } as never)
-  const statusStore = createSnapshotStore<SessionStatusSnapshot>(new Map([
+  ctx.provide('sessions', { list, binding: () => undefined, subagentAddress: () => undefined } as never)
+  const initialStatus: [SessionId, SessionStatus][] = [
     [first, statusOf(1)],
     [untitled, statusOf(1)],
     [unlisted, statusOf(1)],
-  ]), { flush: 'sync' })
+  ]
+  if (options.subagent === true) {
+    initialStatus.push([subagent, statusOf(1, { pendingInteraction: pending('approval:1', 'approval') })])
+  }
+  const statusStore = createSnapshotStore<SessionStatusSnapshot>(new Map(initialStatus), { flush: 'sync' })
   const readyStore = createSnapshotStore(true, { flush: 'sync' })
   const status = {
     getSnapshot: () => statusStore.getSnapshot(),
@@ -374,5 +384,33 @@ describe('ui-session-notifications apply', () => {
         body: en['notification.turnCompleted'],
       }))
     })
+  })
+
+  it('shows no in-page notification for subagent-origin Sessions while ordinary Sessions still notify', async () => {
+    const b = bench({ subagent: true })
+    apply(b.ctx)
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    restorers.push(() => {
+      if (descriptor === undefined) Reflect.deleteProperty(document, 'visibilityState')
+      else Object.defineProperty(document, 'visibilityState', descriptor)
+    })
+    b.statusStore.set(new Map([
+      [first, statusOf(2, { pendingInteraction: pending('question:2', 'question') })],
+      [untitled, statusOf(1)],
+      [unlisted, statusOf(1)],
+      [subagent, statusOf(2, { pendingInteraction: pending('question:2', 'question') })],
+    ]))
+    await vi.waitFor(() => {
+      expect(b.showNotification).toHaveBeenCalledWith('First session', expect.objectContaining({
+        body: en['notification.turnCompleted'],
+      }))
+      expect(b.showNotification).toHaveBeenCalledWith('First session', expect.objectContaining({
+        body: en['notification.question'],
+      }))
+    })
+    await flush()
+    expect(b.showNotification).toHaveBeenCalledTimes(2)
+    expect(b.showNotification).not.toHaveBeenCalledWith('Subagent session', expect.anything())
   })
 })

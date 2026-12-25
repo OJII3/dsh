@@ -27,7 +27,7 @@ kind: "package-reference"
 
 Web bundle 的 `ui-session-notifications` 行加载宿主服务和浏览器插件。浏览器插件注入 `sessions`、`slots`、`locale`、`uiSession`、`uiSession:sessionStatus`、`uiWorkspace`、`remote:sessionPush`、`remote` 和 `remoteAccess`。桌面端载体与 LiveShare 查看者不会激活它；没有浏览器 Notification API 的页面不注册设置行。宿主服务拥有生成的 `sessionPush` Remote 命名空间，只向用户自己的浏览器订阅发送 Web Push。
 
-浏览器插件观察[会话状态表](../ui-session-status/README.zh.md)。宿主阅读基线到达后，它静默记录当前完成轮次和待交互请求，随后为每个新完成的回合和每个新发布的输入请求显示一条通知。即使之前的完成仍未读，宿主推进轮次号仍会触发通知。状态表标记为失败的回合使用失败文案。页面内路径会跳过可见且聚焦的主视图正文正在显示的会话。当 Web Push 处于 `active` 时，Service Worker 推送路径是宿主推送事件——回合完成以及批准、计划审阅和问题请求——的唯一交付路径，包括页面可见时；页面内观察器不再交付这些事件。当 Web Push 不是 `active`（包括 `syncing`、`retrying`、`error`、`unavailable`、`inactive` 和 `unsupported`）时，页面内观察器不再抑制这些事件，并在保存的偏好和权限允许时本地交付；过渡或重试期间宿主仍可能发送的并发推送会造成重复提醒，但不会丢失事件。仅存在于客户端的待交互请求（例如通用 `input`）仍只在页面内处理，即使页面隐藏也会交付。
+浏览器插件观察[会话状态表](../ui-session-status/README.zh.md)。宿主阅读基线到达后，它静默记录当前完成轮次和待交互请求，随后为每个新完成的回合和每个新发布的输入请求显示一条通知。即使之前的完成仍未读，宿主推进轮次号仍会触发通知。状态表标记为失败的回合使用失败文案。页面内路径会跳过可见且聚焦的主视图正文正在显示的会话。持久化头部 `origin` 为 `subagent` 的会话不产生页面内或 Web Push 通知。当 Web Push 处于 `active` 时，Service Worker 推送路径是宿主推送事件——回合完成以及批准、计划审阅和问题请求——的唯一交付路径，包括页面可见时；页面内观察器不再交付这些事件。当 Web Push 不是 `active`（包括 `syncing`、`retrying`、`error`、`unavailable`、`inactive` 和 `unsupported`）时，页面内观察器不再抑制这些事件，并在保存的偏好和权限允许时本地交付；过渡或重试期间宿主仍可能发送的并发推送会造成重复提醒，但不会丢失事件。仅存在于客户端的待交互请求（例如通用 `input`）仍只在页面内处理，即使页面隐藏也会交付。
 
 每条通知携带会话显示标题、本地化事件正文、应用图标以及 data 中的会话身份。选择通知会聚焦已有应用窗口，并通过 Service Worker 消息请求页面打开该会话；没有窗口时，Service Worker 以 `#session=<id>` 打开应用，插件在启动后打开该会话。没有 Service Worker 注册可调用 `showNotification` 时，使用页面自有的 `Notification`。
 
