@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampWidth, computeColumns } from '../src/client/columns.ts'
+import { clampWidth, computeColumns, computeDrawerWidth, SIDEBAR_DRAWER_FULL_WIDTH_MAX } from '../src/client/columns.ts'
 
 describe('clampWidth', () => {
   it('clamps into the range and rounds', () => {
@@ -54,5 +54,26 @@ describe('computeColumns', () => {
   it('leaves a closed right track closed when the frame widens', () => {
     expect(computeColumns(755, 0, 0).rightbar).toBe(0)
     expect(computeColumns(1920, 0, 0).rightbar).toBe(0)
+  })
+})
+
+describe('computeDrawerWidth', () => {
+  it('fills the frame at and below the full-width limit', () => {
+    expect(SIDEBAR_DRAWER_FULL_WIDTH_MAX).toBe(480)
+    expect(computeDrawerWidth(390, 280)).toBe(390)
+    expect(computeDrawerWidth(480, 280)).toBe(480)
+    expect(computeDrawerWidth(320, 420)).toBe(320)
+  })
+
+  it('uses the sidebar preference above the limit', () => {
+    expect(computeDrawerWidth(481, 280)).toBe(280)
+    expect(computeDrawerWidth(767, 280)).toBe(280)
+    expect(computeDrawerWidth(500, 420)).toBe(420)
+    expect(computeDrawerWidth(500, 280)).toBe(280)
+    expect(computeDrawerWidth(767, 420)).toBe(420)
+  })
+
+  it('leaves 48px of the frame above the limit', () => {
+    expect(computeDrawerWidth(500, 600)).toBe(452)
   })
 })
