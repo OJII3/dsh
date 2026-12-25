@@ -47,6 +47,7 @@ function effectiveOf(entries: ReadonlyMap<string, PendingInput>): PendingInput |
  * Turn Session events and request lifecycles into notification events.
  * The first observed completion or request is live, not baseline: nothing is
  * replayed for history recorded before this service started.
+ * Sessions whose durable header origin is `subagent` never notify and retain no tracked state.
  */
 export class SessionNotificationTriggers {
   private readonly completedTurns = new Map<SessionId, number>()
@@ -59,11 +60,13 @@ export class SessionNotificationTriggers {
 
   /**
    * Observe one committed turn end and notify only when its turn number advances.
+   * Subagent-origin Sessions are ignored.
    * @param session - Session whose turn ended.
    * @param turn - completed turn number.
    * @param failed - whether the turn ended with an execution error.
    */
   onTurnEnd(session: Session, turn: number, failed: boolean): void {
+    if (session.header.origin === 'subagent') return
     const previous = this.completedTurns.get(session.id)
     if (previous !== undefined && turn <= previous) return
     this.completedTurns.set(session.id, turn)
@@ -73,11 +76,13 @@ export class SessionNotificationTriggers {
   /**
    * Track one pending input request and notify when it becomes the Session's
    * effective interaction or exposes a lower-precedence request on settlement.
+   * A subagent-origin Session is ignored and returns a no-op disposer.
    * @param session - Session requesting input.
    * @param interactionKind - approval, plan-review, question, or another input kind.
    * @returns disposer that removes the request when its answer settles or it is withdrawn.
    */
   observeInput(session: Session, interactionKind: string): () => void {
+    if (session.header.origin === 'subagent') return () => {}
     this.sequence += 1
     const key = `input:${String(this.sequence)}`
     const entry: PendingInput = {
