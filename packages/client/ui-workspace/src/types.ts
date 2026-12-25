@@ -5,4 +5,9 @@ import type { Volatile } from '@deepseek-ai/cordis'
 export interface WorkspaceNavigationConfig {
   /** Recently viewed Sessions needing no attention kept loaded besides the main-view Session. */
   recentViewLimit: Volatile<number>
+  /**
+   * Days since a Session's latest user prompt after which a quiet Session settles into the folded shelf.
+   * Zero disables automatic settlement; manual settle actions remain available.
+   */
+  settleAfterDays: Volatile<number>
 }

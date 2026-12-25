@@ -459,6 +459,7 @@ describe('RowActionToast', () => {
     const undoArchive = vi.fn()
     const showArchived = vi.fn()
     const openForkSource = vi.fn()
+    const undoSettle = vi.fn()
     const runtime = await SlotTestRuntime.create()
     onTestFinished(() => runtime.dispose())
     const locale = new LocaleRuntime(runtime.ctx)
@@ -475,7 +476,7 @@ describe('RowActionToast', () => {
         subscribe: listener => view.subscribe(listener),
       }),
     }, {
-      undoArchive, showArchived, openForkSource,
+      undoArchive, showArchived, openForkSource, undoSettle,
     })
     runtime.slots.register({
       name: 'shell.overlay', id: 'workspace.row-toast',
@@ -487,7 +488,7 @@ describe('RowActionToast', () => {
     const notify = (notice: RowToast): void => {
       act(() => { toast.set({ ...notice, seq: ++seq }) })
     }
-    return { dismissToast, undoArchive, showArchived, openForkSource, notify, locale, view }
+    return { dismissToast, undoArchive, undoSettle, showArchived, openForkSource, notify, locale, view }
   }
 
   it('updates locale and archive actions without restarting the same notice', async () => {

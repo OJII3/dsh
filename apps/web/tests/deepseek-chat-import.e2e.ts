@@ -21,7 +21,7 @@ import {
   assertFixtureInventory, fixtureUserPrompts, launchWebScaffold, recordFixture, selectedSessionFixture,
   watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { COMPOSER_PRESET_NOTICE_DISMISSED_KEY, newEnglishPage, saveFailureShot } from './support.ts'
+import { COMPOSER_PRESET_NOTICE_DISMISSED_KEY, newEnglishPage, pinBrowserClock, saveFailureShot } from './support.ts'
 
 const DIR = fileURLToPath(new URL('../../../snapshots/web/deepseek-chat-import', import.meta.url))
 const FIXTURE = join(DIR, `session.v${SESSION_FORMAT_VERSION}.jsonl`)
@@ -145,6 +145,7 @@ it('continues a Session imported from a DeepSeek chat export with one model turn
 
     browser = await chromium.launch()
     const page = await newEnglishPage(browser, undefined, { composerPresetNotice: 'pending' })
+    await pinBrowserClock(page, BASE + 300_000)
     const tripwire = watchConsole(page)
     onTestFailed(() => saveFailureShot(page, 'web-e2e-deepseek-chat-import'))
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })

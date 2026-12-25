@@ -151,9 +151,10 @@ describe('Assembled liveshare viewer page branching a share', () => {
     expect(await screen.findByText('Forked from “Fixture 历史会话”')).toBeDefined()
     await act(async () => { fireEvent.pointerLeave(mark) })
     expect(screen.getAllByRole('button', { name: 'Send message' }).length).toBeGreaterThan(0)
-    // Prompting the branch is not reconfiguring it: the child gets no preset seat and no session
-    // verbs — no rename, no archive, and no branch of the branch — so its row menu keeps only Copy
-    // Session ID, while the shared Session's row still offers the one verb this page may use there.
+    // Prompting the branch is not reconfiguring it: the child gets no preset seat and no Host session
+    // verbs — no rename, no archive, and no branch of the branch — so its row menu keeps only the
+    // browser-local Settle action and Copy Session ID, while the still-running shared Session offers
+    // the one Host verb this page may use there.
     expect(screen.queryByRole('button', { name: /^Access mode/u })).toBeNull()
     /**
      * Check one row's menu after asynchronous preparation, including shortcut-bearing labels.
@@ -171,7 +172,7 @@ describe('Assembled liveshare viewer page branching a share', () => {
       await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }) })
       await waitFor(() => { expect(screen.queryByRole('menu')).toBeNull() })
     }
-    await expectMenu(childRow, ['Copy Session ID'])
+    await expectMenu(childRow, ['Settle session', 'Copy Session ID'])
     const sourceRow = document.querySelector<HTMLElement>('[role="treeitem"][data-row-key="session:fx-alpha"]')
     if (sourceRow === null) throw new Error('shared Session row is not listed')
     expect(sourceRow).not.toBe(childRow)

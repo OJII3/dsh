@@ -385,8 +385,12 @@ function groupByWorkspace(
   return groups
 }
 
-/** Keep navigation presentation independent from domain-owned interaction objects. */
-function visiblePendingKind(kind: string | undefined): SessionPendingInteractionStatus | undefined {
+/**
+ * Resolve the pending interaction kind the browser presents, ignoring kinds this program does not know.
+ * @param kind - raw pending interaction kind from the status snapshot.
+ * @returns the presentable kind, or undefined when none is shown.
+ */
+export function visiblePendingKind(kind: string | undefined): SessionPendingInteractionStatus | undefined {
   switch (kind) {
     case 'approval':
     case 'plan-review':
@@ -397,7 +401,14 @@ function visiblePendingKind(kind: string | undefined): SessionPendingInteraction
   }
 }
 
-function runningChildCount(list: SessionListState, parentId: SessionId, statuses: SessionStatuses): number {
+/**
+ * Count the parent's direct subagent children whose status snapshot, or list summary, reports running work.
+ * @param list - sessions list snapshot carrying the subagent catalog projection.
+ * @param parentId - Session whose running children are counted.
+ * @param statuses - unified UI status by Session.
+ * @returns number of running direct children, or 0 without a catalog.
+ */
+export function runningChildCount(list: SessionListState, parentId: SessionId, statuses: SessionStatuses): number {
   return list.projectionsBySession[parentId]?.values.subagentCatalog?.reduce(
     (count, child) => count + ((statuses.get(child.id)?.running ?? list.byId[child.id]?.running) === true ? 1 : 0),
     0,
