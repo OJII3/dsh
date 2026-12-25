@@ -818,7 +818,7 @@ function SessionTree({
 
 /** The flat "In one list" body: every session is one draggable top-level row. */
 function FlatList({
-  list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
+  list, sessionIds, workspaces, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
   usePanelInfo, setSessionOrder, workspaceReady, animationResetKey,
   revealSessionId, onSessionRevealed, renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, home, t,
   settleAfterDays, settleOverrides, settledShelfExpanded, onToggleSettledShelf,
@@ -831,6 +831,7 @@ function FlatList({
   | 'renderSlot'
   | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'
   | 'usePanelInfo'
+  | 'workspaces'
   | 'setSessionOrder'
   | 'workspaceReady'
   | 'animationResetKey'
@@ -855,6 +856,13 @@ function FlatList({
     () => deriveFlat(list, sessionIds, rowState, statuses),
     [list, sessionIds, rowState, statuses],
   )
+  const projectBySessionId = useMemo(() => {
+    const map = new Map<SessionId, string>()
+    for (const workspace of workspaces) {
+      for (const id of workspace.sessionIds) map.set(id, workspace.title)
+    }
+    return map
+  }, [workspaces])
   const now = Date.now()
   const currentRow = currentRowSessionId(list)
   const settlePolicy: SettlePolicy = {
@@ -948,6 +956,7 @@ function FlatList({
                 },
               }}
               home={home}
+              project={projectBySessionId.get(node.id) ?? t('group.ungrouped')}
               t={t}
             />
           )
@@ -974,6 +983,7 @@ function FlatList({
                 useContextMenuOpener={useContextMenuOpener}
                 onReveal={node.id === revealSessionId ? revealSession : undefined}
                 home={home}
+                project={projectBySessionId.get(node.id) ?? t('group.ungrouped')}
                 useSessionAccess={useSessionAccess}
                 t={t}
               />
@@ -1489,6 +1499,7 @@ export function WorkspaceBrowser({
         usePanelInfo={usePanelInfo}
         list={list}
         sessionIds={orderedFlatSessionIds}
+        workspaces={orderedWorkspaces}
         rowState={rowState}
         onLeaveArchivedOnly={leaveArchivedOnly}
         workspaceReady={workspaceReady}

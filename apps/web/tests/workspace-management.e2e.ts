@@ -436,30 +436,43 @@ describe('web e2e: workspace management (create / rename / grouping / hover affo
     expect(tripwire.pageErrors).toEqual([])
   }, 90_000)
 
-  it('switches to the flat "In one list" view and persists the preference', async () => {
-    onTestFailed(() => saveFailureShot(page, 'web-e2e-ws-flat'))
-    // Grouped default: workspace group rows render (the seeded session sits
-    // under Ungrouped; the created workspaces are empty groups).
-    await expect.poll(() => page.getByText('Workspaces', { exact: true }).count(), { timeout: 10_000 }).toBe(1)
-    // Grouping and ordering moved into the View options menu.
-    await page.getByRole('button', { name: 'View options' }).click()
-    await page.getByRole('menuitem', { name: 'In one list' }).click()
-    // Flat mode: the section label flips and the seeded session is a
-    // top-level row with no group headers above it.
-    await expect.poll(() => page.getByText('Sessions', { exact: true }).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
-    await expect.poll(() => page.getByText('Ungrouped', { exact: true }).count(), { timeout: 5_000 }).toBe(0)
-    await expect.poll(() => page.locator('[role="treeitem"]').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
-    expect(await page.evaluate(() => localStorage.getItem('dsh.workspace.view.v5'))).toContain('flat')
-    // Persisted across reload; then restore grouped for inter-spec hygiene.
-    const warningStart = tripwire.warnings.length
-    await page.reload({ waitUntil: 'load' })
-    await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
-    acknowledgeReloadConnectionLoss(tripwire, warningStart)
-    await expect.poll(() => page.getByText('Ungrouped', { exact: true }).count(), { timeout: 15_000 }).toBe(0)
-    await page.getByRole('button', { name: 'View options' }).click()
-    await page.getByRole('menuitem', { name: 'WorkSpace', exact: true }).click()
-    await expect.poll(() => page.getByText('Ungrouped', { exact: true }).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
-    expect(tripwire.pageErrors).toEqual([])
+  it('starts in the flat "In one list" view with project labels and persists a grouping change', async () => {
+    const flatPage = await newEnglishPage(browser, undefined, { seedWorkspaceGrouping: false })
+    onTestFailed(() => saveFailureShot(flatPage, 'web-e2e-ws-flat'))
+    const flatConsole = watchConsole(flatPage)
+    try {
+      await flatPage.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
+      await flatPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
+      // Flat default: the seeded ungrouped Session is a top-level row whose
+      // project label names its owning project, with no group headers above it.
+      await expect.poll(() => flatPage.getByText('Sessions', { exact: true }).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
+      await expect.poll(() => flatPage.locator('[role="treeitem"][data-row-key^="workspace:"]').count(), { timeout: 10_000 }).toBe(0)
+      const seededRow = flatPage.locator(`[data-row-key="session:${SEED_ID}"]`)
+      await expect.poll(() => seededRow.count(), { timeout: 10_000 }).toBe(1)
+      await seededRow.getByText('Ungrouped', { exact: true }).waitFor()
+
+      // Switching to Workspace grouping persists across reload.
+      await flatPage.getByRole('button', { name: 'View options' }).click()
+      await flatPage.getByRole('menuitem', { name: 'WorkSpace', exact: true }).click()
+      await expect.poll(() => flatPage.getByText('Workspaces', { exact: true }).count(), { timeout: 10_000 }).toBe(1)
+      await expect.poll(() => flatPage.locator('[role="treeitem"][data-row-key^="workspace:"]').count(), { timeout: 10_000 }).toBeGreaterThan(0)
+      const warningStart = flatConsole.warnings.length
+      await flatPage.reload({ waitUntil: 'load' })
+      await flatPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
+      acknowledgeReloadConnectionLoss(flatConsole, warningStart)
+      await expect.poll(() => flatPage.getByText('Workspaces', { exact: true }).count(), { timeout: 10_000 }).toBe(1)
+
+      // Returning to the flat list restores the project label and persists it.
+      await flatPage.getByRole('button', { name: 'View options' }).click()
+      await flatPage.getByRole('menuitem', { name: 'In one list' }).click()
+      await expect.poll(() => flatPage.getByText('Sessions', { exact: true }).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
+      await expect.poll(() => seededRow.count(), { timeout: 10_000 }).toBe(1)
+      await seededRow.getByText('Ungrouped', { exact: true }).waitFor()
+      expect(await flatPage.evaluate(() => localStorage.getItem('dsh.workspace.view.v5'))).toContain('flat')
+      expect(flatConsole.pageErrors).toEqual([])
+    } finally {
+      await flatPage.close()
+    }
   }, 90_000)
 
   it('matches the directory-browser dialog aria golden at a staged directory', async () => {

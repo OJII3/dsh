@@ -11,7 +11,7 @@ import {
   captureStableAria, compareOrRefreshGolden, launchWebScaffold, readPersistedEvents,
   seedSession, watchConsole, webSnapshotMode, workspaceMainDirectory, type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace } from './support.ts'
+import { connectFreshWorkspace, startWithWorkspaceGrouping } from './support.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 const root = fileURLToPath(new URL('./expected/shortcuts-workspace', import.meta.url))
@@ -36,6 +36,7 @@ describe.skipIf(mode === 'record')('web e2e: workspace shortcuts', () => {
       localStorage.setItem('dsh.open-in-app.choice', JSON.stringify('vscode'))
     })
     page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     // OS application discovery and launch are the external boundary; the command and HTTP carrier stay real.
     await page.route('**/open-in-app/apps', route => route.fulfill({ json: { apps: ['finder', 'vscode'] } }))
     await page.route('**/open-in-app/open', async (route) => {
@@ -219,6 +220,7 @@ it.skipIf(mode === 'record')('explains a first-turn fork refusal and retries fro
     const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 1000 } })
     await context.addInitScript(() => { Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }) })
     const page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     const tripwire = watchConsole(page)
     const forkWarnings: string[] = []
     page.on('console', (message) => { if (message.text().startsWith('session fork rejected:')) forkWarnings.push(message.text()) })
@@ -291,6 +293,7 @@ it.skipIf(mode === 'record').each([
     const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 1000 } })
     await context.addInitScript((value) => { Object.defineProperty(navigator, 'platform', { value }) }, platform)
     const page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     const console = watchConsole(page)
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     const group = page.getByRole('treeitem').first()

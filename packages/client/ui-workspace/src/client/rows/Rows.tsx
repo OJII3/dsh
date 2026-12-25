@@ -484,9 +484,10 @@ export function SearchResultItem({
 }
 
 /**
- * One top-level 32px session row: leading 16px cell (status dot, or the
+ * One top-level session row: leading 16px cell (status dot, or the
  * leading seat while the row's primary state is idle), title, relative time or
- * compact pending label, and the row actions menu. A row that owns a state dot
+ * compact pending label, and the row actions menu. Flat-view rows also show
+ * their owning project below the title and grow taller to fit it. A row that owns a state dot
  * keeps that cell and renders no seat, so an ambient automation mark never
  * appears beside the row's own state dot. An archived row keeps the cell blank:
  * neither marker renders there, and its live status stays on the hover card.
@@ -505,6 +506,7 @@ export function SearchResultItem({
  * @param props.drag - optional row-drag target wiring; blank rows, and rows whose access excludes
  * `workspace/insertSessionBefore`, cannot start a drag.
  * @param props.home - host account home for POSIX hover-path abbreviation.
+ * @param props.project - owning project label shown in the flat view; omitted in grouped views.
  * @param props.useSessionAccess - the browser root's Session access Hook; the title double-click
  * renames only while it allows `session/rename`.
  * @param props.t - the browser root's locale seat.
@@ -512,7 +514,7 @@ export function SearchResultItem({
  */
 export function SessionNodeItem({
   node, currentId, now, onOpen, onRenameRequest, renderSlot, renderFactorySlot, useContextMenuOpener,
-  useContextMenu, onReveal, drag, home, useSessionAccess, t,
+  useContextMenu, onReveal, drag, home, project, useSessionAccess, t,
 }: {
   useContextMenu: WorkspaceBrowserProps['useContextMenu']
   renderFactorySlot: WorkspaceBrowserProps['renderFactorySlot']
@@ -529,6 +531,8 @@ export function SessionNodeItem({
   drag?: RowDragProps | undefined
   /** Host account home; POSIX home-rooted hover paths display as `~`. */
   home?: string | undefined
+  /** Owning project label shown in the flat view; omitted in grouped views. */
+  project?: string | undefined
   t: RowTranslate
 } & Pick<WorkspaceBrowserProps, 'useSessionAccess'> & PropsRenderSlots<
   | 'sidebar.workspaces.session.row.action'
@@ -580,12 +584,23 @@ export function SessionNodeItem({
     renameArmed.current = false
     onRenameRequest(node.id, row.title)
   }, [node.id, onRenameRequest, row.title])
+  const titleElement = (
+    <MarqueeText
+      ref={titleRef}
+      className={css.title}
+      onMouseDown={armRename}
+      onDoubleClick={row.blank || !renamable ? undefined : requestRename}
+    >
+      {title}
+    </MarqueeText>
+  )
   const ownRow = (
     <div
       ref={rowRef}
       data-row-key={`session:${node.id}`}
       className={clsx(
         css.sessionRow, selected && css.selected, menuOpen && css.menuOpen,
+        project !== undefined && css.sessionRowWithProject,
         row.archived && css.archived,
         drag?.marker === 'before' && css.dropBefore, drag?.marker === 'after' && css.dropAfter,
       )}
@@ -642,14 +657,15 @@ export function SessionNodeItem({
           ? <SessionStatusDots statuses={statuses} />
           : renderSlot('sidebar.session.row.leading', { sessionId: node.id }))}
       </span>
-      <MarqueeText
-        ref={titleRef}
-        className={css.title}
-        onMouseDown={armRename}
-        onDoubleClick={row.blank || !renamable ? undefined : requestRename}
-      >
-        {title}
-      </MarqueeText>
+      {project === undefined ? titleElement : (
+        <span className={css.sessionText}>
+          {titleElement}
+          <span className={css.sessionProject}>
+            <IconFolderCloseRegular className={css.sessionProjectIcon} size={12} />
+            <span className={css.sessionProjectName}>{project}</span>
+          </span>
+        </span>
+      )}
       {/* Blank rows have no first prompt, so neither trailing details nor
           actions for existing content are available. */}
       {!row.blank && (

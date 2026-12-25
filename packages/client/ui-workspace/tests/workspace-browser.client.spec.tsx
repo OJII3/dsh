@@ -33,7 +33,11 @@ afterEach(cleanup)
 const scrollIntoView = vi.fn()
 beforeEach(() => {
   localStorage.clear()
-  createWorkspaceViewStore().create().actions.setOrderBy('manual', {})
+  const preferences = createWorkspaceViewStore().create()
+  preferences.actions.setOrderBy('manual', {})
+  // Most browser tests exercise grouped rows; opt into that mode explicitly now
+  // that the production default is the flat list. The default has its own test.
+  preferences.actions.setGroupBy('workspace')
   Element.prototype.scrollIntoView = scrollIntoView
   scrollIntoView.mockClear()
 })
@@ -483,6 +487,7 @@ describe('WorkspaceBrowser', () => {
       orderBy: 'manual',
       groupExpansion: {},
       sessionOrderByAccount: {},
+      flatDefaultApplied: true,
       sessionUpdatedAtByAccount: { alpha: { old: 10 } },
     }))
     mount()
@@ -517,16 +522,21 @@ describe('WorkspaceBrowser', () => {
     }
   })
 
-  it('renders the grouped tree by default and switches to the flat list via Group by', () => {
+  it('renders the flat list by default with project labels and switches to grouped Workspace sections via Group by', () => {
+    localStorage.clear()
+    createWorkspaceViewStore().create()
     const sessions = sessionState([summary('alpha-s', 2), summary('beta-s', 1)])
     const b = mount({
       useSessions: hook(sessions),
       useWorkspaces: hook(workspaceState([workspace('alpha', ['alpha-s']), workspace('beta', ['beta-s'])])),
     })
-    expect(screen.getByText('工作区')).toBeTruthy()
-    expect(screen.getByText('alpha')).toBeTruthy()
-    // Sessions hidden while their group is folded.
-    expect(screen.queryByText('alpha-s')).toBeNull()
+    expect(b.store.getSnapshot().groupBy).toBe('flat')
+    expect(b.store.getSnapshot().orderBy).toBe('updated')
+    expect(screen.getByText('会话')).toBeTruthy()
+    expect(screen.getAllByRole('treeitem').map(row => row.getAttribute('data-row-key')))
+      .toEqual(['session:alpha-s', 'session:beta-s'])
+    expect(screen.getByText('alpha').closest('[role="treeitem"]')?.getAttribute('data-row-key')).toBe('session:alpha-s')
+    expect(screen.getByText('beta').closest('[role="treeitem"]')?.getAttribute('data-row-key')).toBe('session:beta-s')
 
     fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
     expect(screen.getByText('分组方式')).toBeTruthy() // the menu heading label
@@ -534,28 +544,41 @@ describe('WorkspaceBrowser', () => {
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
       '按工作区', '按工作区树', '单列表', '手动排序', '最近更新', '隐藏已归档', '全部对话（显示已归档）', '仅显示已归档',
     ])
-    expect(screen.getByRole('menuitem', { name: '按工作区' }).querySelector('svg')).toBeTruthy()
-    expect(screen.getByRole('menuitem', { name: '手动排序' }).querySelector('svg')).toBeTruthy()
-    fireEvent.click(screen.getByRole('menuitem', { name: '单列表' }))
-    // Store-driven flip: title changes, rows flatten newest-first, headers gone.
-    expect(b.store.getSnapshot().groupBy).toBe('flat')
-    expect(screen.getByText('会话')).toBeTruthy()
-    expect(screen.queryByText('alpha')).toBeNull()
-    expect(screen.getByText('alpha-s')).toBeTruthy()
-    expect(screen.getByText('beta-s')).toBeTruthy()
-
-    // Back to workspace grouping through the same menu.
-    fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
-    expect(screen.getByRole('menuitem', { name: '手动排序' }).hasAttribute('disabled')).toBe(false)
+    expect(screen.getByRole('menuitem', { name: '单列表' }).querySelector('svg')).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: '最近更新' }).querySelector('svg')).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: '按工作区' }))
     expect(b.store.getSnapshot().groupBy).toBe('workspace')
     expect(screen.getByText('工作区')).toBeTruthy()
+    expect(screen.getAllByRole('treeitem').map(row => row.getAttribute('data-row-key')))
+      .toEqual(['workspace:alpha', 'workspace:beta'])
+
+    // Back to the flat list through the same menu.
+    fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
+    expect(screen.getByRole('menuitem', { name: '手动排序' }).hasAttribute('disabled')).toBe(false)
+    fireEvent.click(screen.getByRole('menuitem', { name: '单列表' }))
+    expect(b.store.getSnapshot().groupBy).toBe('flat')
+    expect(screen.getAllByRole('treeitem').map(row => row.getAttribute('data-row-key')))
+      .toEqual(['session:alpha-s', 'session:beta-s'])
 
     // Escape closes the menu without picking.
     fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
-    expect(b.store.getSnapshot().groupBy).toBe('workspace')
+    expect(b.store.getSnapshot().groupBy).toBe('flat')
+  })
+
+  it('labels each flat row with its owning project and marks ungrouped rows', () => {
+    localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
+      groupBy: 'flat', orderBy: 'updated', groupExpansion: {}, sessionOrderByAccount: {}, flatDefaultApplied: true,
+    }))
+    mount({
+      useSessions: hook(sessionState([summary('alpha-s', 3), summary('loose', 2), summary('beta-s', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['alpha-s']), workspace('beta', ['beta-s'])])),
+    })
+    const rowOf = (id: string): HTMLElement => screen.getByText(id).closest('[role="treeitem"]') as HTMLElement
+    expect(within(rowOf('alpha-s')).getByText('alpha')).toBeTruthy()
+    expect(within(rowOf('loose')).getByText('未分组')).toBeTruthy()
+    expect(within(rowOf('beta-s')).getByText('beta')).toBeTruthy()
   })
 
   it('picking 全部对话（显示已归档） keeps existing rows and reveals archived ones in place', () => {
@@ -690,7 +713,7 @@ describe('WorkspaceBrowser', () => {
     expect(screen.getByText('stored')).toBeTruthy()
   })
 
-  it('keeps Workspaces as siblings by default and restores the selected tree grouping', () => {
+  it('keeps Workspaces as siblings and restores the selected tree grouping', () => {
     const workspaces = hook(workspaceState([
       { ...workspace('root', [], 'Projects'), path: '/projects' },
       workspace('child', ['child-session'], 'Child'),
@@ -1787,7 +1810,9 @@ describe('WorkspaceBrowser', () => {
     expect(screen.queryByRole('tree', { name: '搜索结果' })).toBeNull()
     const targetRow = screen.getByText('Needle session').closest('[role="treeitem"]')
     expect(targetRow).toBeTruthy()
-    expect(screen.queryByText('alpha')).toBeNull()
+    expect(screen.getAllByRole('treeitem').map(row => row.getAttribute('data-row-key')))
+      .toEqual(['session:target', 'session:other'])
+    expect(screen.getAllByText('alpha')).toHaveLength(2)
     expect(scrollIntoView.mock.instances.at(-1)).toBe(targetRow)
     expect(b.store.getSnapshot().groupExpansion).toEqual({})
   })
@@ -3216,6 +3241,11 @@ describe('Settled shelf', () => {
     expect(shelfSessionKeys(b)).toEqual([])
     fireEvent.click(shelfHeader(b))
     expect(shelfSessionKeys(b)).toEqual(['session:old-one', 'session:old-two'])
+    for (const id of ['old-one', 'old-two']) {
+      const row = b.view.container.querySelector(`[data-row-key="session:${id}"]`)
+      if (row === null) throw new Error(`missing settled row ${id}`)
+      expect(within(row as HTMLElement).getByText('alpha')).toBeTruthy()
+    }
   })
 
   it('omits the shelf under the archived-only filter', () => {
@@ -3315,6 +3345,7 @@ describe('Settled shelf', () => {
   it('reads persisted v5 state without the settle fields and writes the new shelf state back', () => {
     localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
       groupBy: 'workspace', orderBy: 'manual', groupExpansion: { alpha: true }, sessionOrderByAccount: {},
+      flatDefaultApplied: true,
     }))
     const b = mount({
       useSessions: hook(sessionState([summary('old', ago(8))])),

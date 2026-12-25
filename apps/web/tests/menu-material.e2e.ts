@@ -6,6 +6,7 @@ import { chromium, webkit, type Locator } from 'playwright'
 import sharp from 'sharp'
 import { expect, it, onTestFinished } from 'vitest'
 import { captureStableAria, compareOrRefreshGolden, launchWebScaffold, seedSession, webSnapshotMode } from './scaffold.ts'
+import { startWithWorkspaceGrouping } from './support.ts'
 
 const expected = fileURLToPath(new URL('./expected/menu-material', import.meta.url))
 const seed = new URL('../../../snapshots/web/seeded-history/session.v3.jsonl', import.meta.url)
@@ -16,6 +17,7 @@ it('keeps the view options menu anchored and dismissible through WebKit window r
   const browser = await webkit.launch()
   onTestFinished(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: 'en-US' })
+  await startWithWorkspaceGrouping(page)
   await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
   const anchor = page.getByRole('button', { name: 'View options', exact: true })
   await anchor.click()
@@ -63,6 +65,7 @@ it('shares menu transparency and blur across palettes and follows native menu bo
   const browser = await chromium.launch()
   onTestFinished(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: 'en-US' })
+  await startWithWorkspaceGrouping(page)
   await page.addInitScript(() => {
     Object.defineProperty(globalThis, 'dshDesktop', { value: { protocolVersion: 1 } })
   })

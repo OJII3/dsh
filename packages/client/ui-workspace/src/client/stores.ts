@@ -33,6 +33,8 @@ type WorkspaceViewState = {
   settleOverrides?: Record<string, SettleOverride>
   /** Whether the global Settled shelf is expanded; omitted in older v5 snapshots and read as closed. */
   settledShelfExpanded?: boolean
+  /** Whether the one-time flat-default migration ran; omitted in older v5 snapshots. */
+  flatDefaultApplied?: boolean
 }
 
 type SessionOrderSource = {
@@ -85,6 +87,7 @@ type WorkspaceViewActions = {
     activityAt: number,
   ) => void
   setSettledShelfExpanded: (draft: WorkspaceViewState, expanded: boolean) => void
+  applyFlatDefault: (draft: WorkspaceViewState) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -99,15 +102,16 @@ function copySessionOrders(
  * @returns the store handle (spec + type + identity + factory in one).
  */
 export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState, WorkspaceViewActions> {
-  return defineStore({
+  const handle = defineStore<WorkspaceViewState, WorkspaceViewActions>({
     init: (): WorkspaceViewState => ({
-      groupBy: 'workspace',
+      groupBy: 'flat',
       orderBy: 'updated',
       groupExpansion: {},
       sessionOrderByAccount: {},
       archivedFilter: 'default',
       settleOverrides: {},
       settledShelfExpanded: false,
+      flatDefaultApplied: true,
     }),
     persist: 'dsh.workspace.view.v5',
     actions: {
@@ -162,8 +166,20 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
         d.settleOverrides = { ...d.settleOverrides, [sessionId]: { state, activityAt } }
       },
       setSettledShelfExpanded: (d, expanded) => { d.settledShelfExpanded = expanded },
+      applyFlatDefault: (d) => {
+        d.groupBy = 'flat'
+        d.flatDefaultApplied = true
+      },
     },
   })
+  return {
+    ...handle,
+    create(scopeKey?: string) {
+      const instance = handle.create(scopeKey)
+      if (instance.getSnapshot().flatDefaultApplied !== true) instance.actions.applyFlatDefault()
+      return instance
+    },
+  }
 }
 
 /** The bound write set of one viewing-store instance (what the UiWorkspace service drives). */
