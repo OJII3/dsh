@@ -295,6 +295,20 @@ describe('workspace browser rows', () => {
     expect(screen.getByText('Flat Session').parentElement?.previousElementSibling?.querySelector('[data-state="ongoing"]')).toBeTruthy()
   })
 
+  it('shows the owning project under the title only when supplied', () => {
+    const idle: SessionNode = {
+      id: sid('flat'), title: 'Flat Session', blank: false, running: false,
+      runningSubagentCount: 0, completed: false, failed: false, updatedAt: 0, pinned: false, archived: false,
+    }
+    const view = render(
+      <SessionNodeItem node={idle} currentId={undefined} now={0} onOpen={vi.fn()} project="Project" t={t} />,
+    )
+    const row = screen.getByRole('treeitem')
+    expect(screen.getByText('Project').closest('[role="treeitem"]')).toBe(row)
+    view.rerender(<SessionNodeItem node={idle} currentId={undefined} now={0} onOpen={vi.fn()} t={t} />)
+    expect(screen.queryByText('Project')).toBeNull()
+  })
+
   it('renders a selected content-search row and opens only its session', () => {
     const onOpen = vi.fn()
     const result: SearchRow = {

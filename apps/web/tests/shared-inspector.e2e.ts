@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { chromium, type Browser } from 'playwright'
 import { expect, it, onTestFinished } from 'vitest'
 import { compareOrRefreshGolden, launchWebScaffold, seedSession, selectedSessionFixture, watchConsole, webSnapshotMode, type WebScaffold } from './scaffold.ts'
-import { experimentalBundleDescription } from './support.ts'
+import { experimentalBundleDescription, startWithWorkspaceGrouping } from './support.ts'
 
 const bundle = fileURLToPath(new URL('../../../packages/experimental/inspector-profile', import.meta.url))
 const fixture = fileURLToPath(new URL('../../../snapshots/web/fresh-round-trip/session.v4.jsonl', import.meta.url))
@@ -23,6 +23,7 @@ it('toggles bottom DevTools from the page and iframe without a selected Session'
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 900 } })
+      await startWithWorkspaceGrouping(page)
       const tripwire = watchConsole(page)
       await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
       const panel = page.locator('[data-inspector-panel]')
@@ -152,6 +153,7 @@ it.each([
   const browser = await chromium.launch()
   resources.browser = browser
   const page = await browser.newPage({ locale: copy.locale })
+  await startWithWorkspaceGrouping(page)
   await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
   await page.getByRole('button', { name: copy.plugins, exact: true }).click()
   const panel = page.locator('[data-plugin-panel]')
@@ -209,6 +211,7 @@ it('marks a retained Client tree disconnected and clears the attribute when the 
   resources.browser = browser
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } })
   const client = await context.newPage()
+  await startWithWorkspaceGrouping(client)
   await client.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
   const bootstrap = await (await scaffold.hostFetch('/api/experimental-inspector/bootstrap')).json() as { endpoint: string }
   const targets = await (await fetch(`http://${new URL(bootstrap.endpoint).host}/json/list`)).json() as Array<{ devtoolsFrontendUrl: string }>
@@ -263,6 +266,7 @@ it('opens bottom DevTools and retains its document and selected panel across Ses
   resources.browser = browser
   const context = await browser.newContext({ locale: 'en-US', timezoneId: 'Asia/Shanghai' })
   const page = await context.newPage()
+  await startWithWorkspaceGrouping(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   const tripwire = watchConsole(page)
   await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
@@ -277,6 +281,7 @@ it('opens bottom DevTools and retains its document and selected panel across Ses
   await expect.poll(() => frontend.getByRole('menuitem').count()).toBe(2)
   expect(await frontend.getByRole('menuitem', { name: /^internal(?:\s|$)/u }).count()).toBe(0)
   const extraPage = await page.context().newPage()
+  await startWithWorkspaceGrouping(extraPage)
   await extraPage.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
   const extraGroup = extraPage.getByRole('treeitem').first()
   await extraGroup.waitFor()

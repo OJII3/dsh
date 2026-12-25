@@ -34,7 +34,7 @@ describe('web e2e: session drag scrolling', () => {
     await page.addInitScript((account) => {
       localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
         groupBy: 'workspace', orderBy: 'updated', groupExpansion: { [account]: true },
-        sessionOrderByAccount: {},
+        sessionOrderByAccount: {}, flatDefaultApplied: true,
       }))
     }, workspace.id)
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })

@@ -138,6 +138,43 @@
   margin: 0 12px 0 var(--dsh-sidebar-label-gap);
 }
 
+.sessionText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 12px 0 var(--dsh-sidebar-label-gap);
+}
+
+.sessionRowWithProject {
+  height: auto;
+  min-height: 44px;
+  padding-block: 3px;
+}
+
+.sessionProject {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.sessionProjectIcon {
+  flex: none;
+}
+
+.sessionProjectName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .slot {
   flex: none;
   width: 16px;
@@ -214,6 +251,11 @@
    text, and returns it to the start in one step when the pointer leaves. */
 .sessionRow .title {
   flex: 1;
+}
+
+.sessionRow .sessionText .title {
+  flex: none;
+  margin: 0;
 }
 
 .meta {

@@ -10,7 +10,7 @@ import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import { openSyntheticSession } from './synthetic-session.ts'
 import type {} from '@deepseek-ai/dsh-session-title'
 import { launchWebScaffold, seedSession, watchConsole, type WebScaffold } from './scaffold.ts'
-import { saveFailureShot } from './support.ts'
+import { saveFailureShot, startWithWorkspaceGrouping } from './support.ts'
 
 const GIF = Buffer.from('R0lGODdhMAAgAIEAAEtu5gAAAAAAAAAAACwAAAAAMAAgAEAIQQABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmQEBADs=', 'base64')
 async function menuLabels(menu: Locator): Promise<string[]> {
@@ -56,6 +56,7 @@ describe.each(['MacIntel', 'Win32', 'Linux x86_64'])('web context menus on %s', 
     const context = await browser.newContext({ viewport: { width: 1680, height: 1000 }, locale: 'en-US', timezoneId: 'Asia/Shanghai' })
     await context.addInitScript((value) => { Object.defineProperty(navigator, 'platform', { value }) }, platform)
     page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     await page.setViewportSize({ width: 1291, height: 768 })
     tripwire = watchConsole(page)
     await page.route('https://images.example/original.gif', route => route.fulfill({ body: GIF, contentType: 'image/gif', headers: { 'access-control-allow-origin': '*' } }))
@@ -121,6 +122,7 @@ describe.each(['MacIntel', 'Win32', 'Linux x86_64'])('web context menus on %s', 
   it('updates an open Session menu from another window’s shortcut preferences and still renames the captured row', async () => {
     onTestFailed(() => saveFailureShot(page, 'context-menus-live-shortcuts'))
     const other = await page.context().newPage()
+    await startWithWorkspaceGrouping(other)
     const key = 'dsh.keybindings.v1'
     const original = await page.evaluate(key => localStorage.getItem(key), key)
     try {
@@ -439,6 +441,7 @@ describe.each(['MacIntel', 'Win32', 'Linux x86_64'])('web context menus on %s', 
 
   it('offers completed Desktop destinations as toast text actions without enabling remote-image menu reveal', async () => {
     const native = await browser.newPage({ viewport: { width: 1291, height: 768 }, locale: 'en-US' })
+    await startWithWorkspaceGrouping(native)
     const opened = vi.spyOn(scaffold.ctx.desktopFiles, 'open').mockResolvedValue({ opened: true })
     try {
       const destinations = { download: join(scaffold.workspaceCwd, 'downloaded.gif'), saveAs: join(scaffold.workspaceCwd, 'saved.txt') }

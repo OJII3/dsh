@@ -38,11 +38,6 @@ it('folds automatically settled Sessions into the drawer and lets them be restor
       onTestFailed(() => saveFailureShot(page, 'web-e2e-sidebar-settled'))
       const console = watchConsole(page)
       await page.clock.setFixedTime(now)
-      await page.addInitScript(({ account }) => {
-        localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
-          groupBy: 'workspace', orderBy: 'updated', groupExpansion: { [account]: true }, sessionOrderByAccount: {},
-        }))
-      }, { account: workspace.id })
       await page.goto(scaffold.authenticatedUrl)
       await page.getByRole('button', { name: 'Open sidebar', exact: true }).click()
       const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })

@@ -11,7 +11,7 @@ import { chromium, type Locator, type Page } from 'playwright'
 import { expect, it, onTestFailed, onTestFinished } from 'vitest'
 import { createLaunchEnvironmentSnapshot, type LaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
 import { launchWebScaffold, seedSession, watchConsole } from './scaffold.ts'
-import { connectFreshWorkspace, saveFailureShot } from './support.ts'
+import { connectFreshWorkspace, saveFailureShot, startWithWorkspaceGrouping } from './support.ts'
 
 /** Wait for a stable, hit-tested source, then drag its centre to `to`. */
 async function drag(page: Page, from: Locator, to: { x: number; y: number }): Promise<void> {
@@ -57,6 +57,7 @@ async function openWorkspace(
   const browser = await chromium.launch()
   onTestFinished(() => browser.close())
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1680, height: 1000 } })
+  await startWithWorkspaceGrouping(page)
   await page.addInitScript(() => { Object.defineProperty(navigator, 'platform', { value: 'Win32' }) })
   onTestFailed(() => saveFailureShot(page, shot))
   const errors = watchConsole(page)
@@ -586,6 +587,7 @@ it('searches the whole workspace, respects .gitignore on request, saves exclusio
   const browser = await chromium.launch()
   onTestFinished(() => browser.close())
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1680, height: 1000 } })
+  await startWithWorkspaceGrouping(page)
   onTestFailed(() => saveFailureShot(page, 'web-e2e-file-search'))
   const errors = watchConsole(page)
   await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
