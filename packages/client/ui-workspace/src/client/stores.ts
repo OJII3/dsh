@@ -8,6 +8,7 @@
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SettleOverride } from './settle.ts'
 import { reconcileManualOrder, type ArchivedFilter, type SessionRowState } from './tree.ts'
 
 /** Browser-local order account for the hierarchy-free flat Session list. */
@@ -28,6 +29,10 @@ type WorkspaceViewState = {
   sessionOrderByAccount: Record<string, string[]>
   /** Archived-row visibility; omitted in pre-filter v5 snapshots and read as 'default'. */
   archivedFilter?: ArchivedFilter
+  /** Browser-local manual settlement choices; omitted in older v5 snapshots and read as empty. */
+  settleOverrides?: Record<string, SettleOverride>
+  /** Whether the global Settled shelf is expanded; omitted in older v5 snapshots and read as closed. */
+  settledShelfExpanded?: boolean
 }
 
 type SessionOrderSource = {
@@ -73,6 +78,13 @@ type WorkspaceViewActions = {
     source: SessionOrderSource,
   ) => void
   setArchivedFilter: (draft: WorkspaceViewState, filter: ArchivedFilter) => void
+  setSettleOverride: (
+    draft: WorkspaceViewState,
+    sessionId: string,
+    state: SettleOverride['state'],
+    activityAt: number,
+  ) => void
+  setSettledShelfExpanded: (draft: WorkspaceViewState, expanded: boolean) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -94,6 +106,8 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
       groupExpansion: {},
       sessionOrderByAccount: {},
       archivedFilter: 'default',
+      settleOverrides: {},
+      settledShelfExpanded: false,
     }),
     persist: 'dsh.workspace.view.v5',
     actions: {
@@ -144,6 +158,10 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
         }
       },
       setArchivedFilter: (d, filter: ArchivedFilter) => { d.archivedFilter = filter },
+      setSettleOverride: (d, sessionId, state, activityAt) => {
+        d.settleOverrides = { ...d.settleOverrides, [sessionId]: { state, activityAt } }
+      },
+      setSettledShelfExpanded: (d, expanded) => { d.settledShelfExpanded = expanded },
     },
   })
 }

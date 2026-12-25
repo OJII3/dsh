@@ -189,10 +189,11 @@ export function pinHostClock(): MockInstance<typeof Date.now> {
  * override is installed for every later document and on the current one, and
  * stays until the page closes.
  * @param page - page whose calendar is pinned.
+ * @param fixedTime - calendar instant to pin, defaulting to the shared fixture day.
  */
-export async function pinBrowserClock(page: Page): Promise<void> {
+export async function pinBrowserClock(page: Page, fixedTime = WEB_FIXTURE_TIME): Promise<void> {
   // The worker's `new Date()` keeps the real clock even when `Date.now` is pinned.
-  const offset = WEB_FIXTURE_TIME - new Date().getTime()
+  const offset = fixedTime - new Date().getTime()
   const install = (offset: number): void => {
     const NativeDate = Date
     const now = (): number => NativeDate.now() + offset
