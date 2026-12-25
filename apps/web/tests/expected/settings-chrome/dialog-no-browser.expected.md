@@ -21,8 +21,6 @@
     - button "Decrease font size"
     - text: px
     - button "More font settings"
-    - text: Install app Install DeepSeek Harness as an app on this device.
-    - button "Install"
   - region "Chat experience":
     - heading "Chat experience" [level=3]
     - text: Default session permission Choose the default permission mode for new sessions
