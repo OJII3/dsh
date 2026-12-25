@@ -384,7 +384,11 @@ it('overlays the conversation and closes after navigation without losing its sid
       await frame.waitFor()
       await opener.click()
       await drawer.waitFor()
-      await page.touchscreen.tap(370, 420)
+      await expect.poll(async () => {
+        const box = await drawer.boundingBox()
+        return { x: box?.x, width: box?.width }
+      }).toEqual({ x: 0, width: 390 })
+      await drawer.getByRole('button', { name: 'Collapse sidebar', exact: true }).tap()
       await drawer.waitFor({ state: 'hidden' })
       await opener.click()
       await drawer.waitFor()
@@ -415,6 +419,15 @@ it('overlays the conversation and closes after navigation without losing its sid
       await expect.poll(async () => Math.round((await main.boundingBox())!.width)).toBe(712)
       await page.setViewportSize({ width: 767, height: 844 })
       await expect.poll(() => frame.count()).toBe(1)
+
+      await opener.tap()
+      await drawer.waitFor()
+      await expect.poll(async () => {
+        const box = await drawer.boundingBox()
+        return { x: box?.x, width: box?.width }
+      }).toEqual({ x: 0, width: 280 })
+      await page.touchscreen.tap(600, 420)
+      await drawer.waitFor({ state: 'hidden' })
 
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await opener.tap()
@@ -617,9 +630,9 @@ it('overlays the conversation and closes after navigation without losing its sid
       expect(console.pageErrors).toEqual([])
       expect(console.warnings).toEqual([])
       const result = [
-        '390px: closed sidebar has no rail; main width 390px',
+        '390px: closed sidebar has no rail; main width 390px; open drawer width 390px',
         'open: main geometry retained; background inert; no resize handle',
-        'close: Session navigation, Plugins navigation, mask, left touch swipe and Escape',
+        'close: Session navigation, Plugins navigation, collapse button, mask at 767px, left touch swipe and Escape',
         'retained: sidebar DOM and opener focus',
         '768px: 56px rail; main width 712px; drawer focus transfers to the rail toggle',
         'breakpoint motion: collapsed rail hides immediately and returns compact without crossfades; expanded sidebar and explicit toggles retain their slides',
@@ -733,7 +746,7 @@ it('keeps drawer shortcuts and hit targets above fullscreen and floating right p
           const box = el.getBoundingClientRect()
           return el.contains(document.elementFromPoint(box.left + 140, 30))
         })).toBe(true)
-        expect(await page.evaluate(() => document.elementFromPoint(380, 420)?.hasAttribute('data-sidebar-mask'))).toBe(true)
+        await expect.poll(() => drawer.evaluate(el => el.contains(document.elementFromPoint(380, 420)))).toBe(true)
         if (coveredPoint !== undefined) {
           expect(await drawer.evaluate((el, point) => {
             const hit = document.elementFromPoint(point.x, point.y)
@@ -810,7 +823,7 @@ it('shows a fixed footer-action popover past the sidebar column and the open dra
       await trigger.click()
       await popover.waitFor({ state: 'detached' })
 
-      await page.setViewportSize({ width: 390, height: 844 })
+      await page.setViewportSize({ width: 767, height: 844 })
       await page.locator('[data-sidebar-drawer][data-sidebar-collapsed]').waitFor()
       const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })
       await drawer.waitFor({ state: 'hidden' })
@@ -827,6 +840,22 @@ it('shows a fixed footer-action popover past the sidebar column and the open dra
       const open = await reach()
       expect(open.overhang).toBeGreaterThan(0)
       expect(open.shown).toBe(true)
+      await trigger.click()
+      await popover.waitFor({ state: 'detached' })
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await drawer.waitFor()
+      await expect.poll(async () => (await drawer.boundingBox())?.width).toBe(390)
+      await trigger.click()
+      await popover.waitFor()
+      const phone = await popover.evaluate((panel) => {
+        const box = panel.getBoundingClientRect()
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        return { left: box.left, right: box.right, shown: hit !== null && panel.contains(hit) }
+      })
+      expect(phone.left).toBeGreaterThanOrEqual(0)
+      expect(phone.right).toBeLessThanOrEqual(390)
+      expect(phone.shown).toBe(true)
       expect(console.pageErrors).toEqual([])
       expect(console.warnings).toEqual([])
     } finally {

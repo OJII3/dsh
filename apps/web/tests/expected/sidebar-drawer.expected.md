@@ -1,6 +1,6 @@
-390px: closed sidebar has no rail; main width 390px
+390px: closed sidebar has no rail; main width 390px; open drawer width 390px
 open: main geometry retained; background inert; no resize handle
-close: Session navigation, Plugins navigation, mask, left touch swipe and Escape
+close: Session navigation, Plugins navigation, collapse button, mask at 767px, left touch swipe and Escape
 retained: sidebar DOM and opener focus
 768px: 56px rail; main width 712px; drawer focus transfers to the rail toggle
 breakpoint motion: collapsed rail hides immediately and returns compact without crossfades; expanded sidebar and explicit toggles retain their slides

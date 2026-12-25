@@ -19,6 +19,8 @@ export const SIDEBAR_DEFAULT = 280
 export const SIDEBAR_COLLAPSED = 56
 /** Frame width below which the sidebar overlays the main content without a rail. */
 export const SIDEBAR_DRAWER_BREAKPOINT = 768
+/** Frame width at or below which the overlay drawer fills the frame. */
+export const SIDEBAR_DRAWER_FULL_WIDTH_MAX = 480
 /** Viewport width below which the sidebar auto-collapses to the rail (deepsuite
  * LG breakpoint); a manual toggle below it re-expands over the squeezed center
  * (stores.ts narrowExpanded). */
@@ -61,4 +63,16 @@ export function computeColumns(
     ? 0
     : Math.min(available, clampWidth(rightbar, RIGHTBAR_MIN, viewport * RIGHTBAR_MAX_RATIO))
   return { sidebar: s, center: Math.max(0, viewport - s - r), rightbar: r }
+}
+
+/**
+ * Resolve the overlay drawer width for one frame.
+ * @param viewport - available frame width in px.
+ * @param sidebar - sidebar width preference in px.
+ * @returns the frame width at or below the full-width limit, otherwise the
+ *   sidebar preference capped to leave 48px of the frame.
+ */
+export function computeDrawerWidth(viewport: number, sidebar: number): number {
+  if (viewport <= SIDEBAR_DRAWER_FULL_WIDTH_MAX) return viewport
+  return Math.min(sidebar, Math.max(0, viewport - 48))
 }
