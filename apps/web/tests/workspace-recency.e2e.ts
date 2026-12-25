@@ -52,7 +52,7 @@ describe('web e2e: workspace recency', () => {
       ids.push(id)
     }
     browser = await chromium.launch()
-    page = await newEnglishPage(browser)
+    page = await newEnglishPage(browser, undefined, { seedWorkspaceGrouping: false })
     await page.routeWebSocket('**/api/remote.mux', (route) => {
       socket = route
       const server = route.connectToServer()
@@ -84,6 +84,7 @@ describe('web e2e: workspace recency', () => {
       localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
         groupBy: 'workspace', orderBy: 'updated', groupExpansion: { [account]: true },
         sessionOrderByAccount: { [account]: [...ids].reverse(), __flat_session_order__: [...ids].reverse() },
+        flatDefaultApplied: true,
       }))
     }, { account: workspace.id, ids })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })

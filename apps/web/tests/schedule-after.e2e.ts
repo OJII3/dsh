@@ -40,6 +40,7 @@ import {
   connectFreshWorkspace,
   conversationContextKey,
   saveFailureShot,
+  startWithWorkspaceGrouping,
 } from './support.ts'
 
 declare module '@deepseek-ai/dsh-llm/types' {
@@ -347,6 +348,7 @@ describe.skipIf(MODE === 'record')('web e2e: conversational reminders', () => {
       locale: 'en-US',
       timezoneId: AT_BROWSER_ZONE,
     })
+    await startWithWorkspaceGrouping(page)
     await page.addInitScript(() => { localStorage.setItem('dsh.locale', 'en') })
     tripwire = watchConsole(page)
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
@@ -789,7 +791,7 @@ describe.skipIf(MODE === 'record')('web e2e: active Schedule catalog', () => {
     scaffold = await launchWebScaffold({
       extraOverlayPath: [await writeEveryStepOverlay(root)],
     })
-    await seedSession(scaffold, fixture, CATALOG_SESSION_ID, 'standard')
+    await seedSession(scaffold, fixture, CATALOG_SESSION_ID, 'standard', { createdAt: CATALOG_NOW - 60_000 })
     const events = fixture.trim().split('\n').slice(1).map(line => JSON.parse(line) as SessionEvent)
     const records = events.flatMap(event => event.type === 'schedule/change' && event.data.operation === 'create'
       ? [event.data.schedule] : [])
@@ -818,6 +820,7 @@ describe.skipIf(MODE === 'record')('web e2e: active Schedule catalog', () => {
       locale: 'en-US',
       timezoneId: AT_BROWSER_ZONE,
     })
+    await startWithWorkspaceGrouping(page)
     await page.clock.setFixedTime(new Date(CATALOG_NOW))
     await page.addInitScript(() => { localStorage.setItem('dsh.locale', 'en') })
     tripwire = watchConsole(page)
@@ -844,7 +847,8 @@ describe.skipIf(MODE === 'record')('web e2e: active Schedule catalog', () => {
 
   it('manages cross-Session tasks from the sidebar without activating their Sessions', async () => {
     const otherSessionId = brandString<SessionId>('schedule-manager-other-session')
-    await seedSession(scaffold, await readFile(CATALOG_FIXTURE, 'utf8'), otherSessionId, 'standard')
+    await seedSession(scaffold, await readFile(CATALOG_FIXTURE, 'utf8'), otherSessionId, 'standard',
+      { createdAt: CATALOG_NOW - 60_000 })
     const other = await scaffold.ctx.schedule.create({ prompt: 'Inspect the second workspace deployment', title: 'Second workspace deployment', timing: { kind: 'at', at: '2099-08-25T12:08:00.000Z' }, target: { kind: 'session', sessionId: otherSessionId } }, CATALOG_SESSION_ID)
     await page.getByRole('button', { name: 'Automation tasks', exact: true }).click()
     const manager = page.getByTestId('task-manager-page')
@@ -1337,7 +1341,9 @@ describe.skipIf(MODE === 'record')('web e2e: active Schedule catalog', () => {
     const before = brandString<SessionId>('schedule-destination-before')
     const after = brandString<SessionId>('schedule-destination-after')
     const fixture = await readFile(CATALOG_FIXTURE, 'utf8')
-    for (const id of [before, after]) await seedSession(scaffold, fixture, id, 'standard')
+    for (const id of [before, after]) {
+      await seedSession(scaffold, fixture, id, 'standard', { createdAt: CATALOG_NOW - 60_000 })
+    }
     const created = await scaffold.ctx.schedule.create({ title: 'Destination recovery', prompt: 'Review the destination',
       timing: { kind: 'at', at: '2099-09-01T12:00:00.000Z' }, target: { kind: 'session', sessionId: before } })
     try {

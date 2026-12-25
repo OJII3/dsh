@@ -8,6 +8,7 @@ import { createLaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environ
 import {
   captureStableAria, compareOrRefreshGolden, launchWebScaffold, seedSession, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
+import { startWithWorkspaceGrouping } from './support.ts'
 
 const FIRST = 'open-app-menu-foreground'
 const OTHER = 'open-app-menu-background'
@@ -96,6 +97,7 @@ describe('Open in Session menus', () => {
     const launches: { app: string; path: string }[] = []
     await nativeRoutes(context, ['finder'], async (body) => { launches.push(body); return 200 })
     const page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     await openSeed(page, isolated.authenticatedUrl)
     const more = page.getByRole('button', { name: 'More actions', exact: true })
     await more.click()
@@ -137,6 +139,7 @@ describe('Open in Session menus', () => {
       } else await route.fulfill({ status: 200, contentType: 'application/zip', body: 'controlled download response' })
     })
     const page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     await openSeed(page, scaffold.authenticatedUrl)
     await page.getByRole('button', { name: 'More actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Download session log', exact: true }).click()
@@ -173,6 +176,7 @@ describe('Open in Session menus', () => {
     const launches: { app: string; path: string }[] = []
     await nativeRoutes(context, ['vscode', 'cursor', 'finder'], async (body) => { launches.push(body); return 200 })
     const page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     await openSeed(page, scaffold.authenticatedUrl)
     await page.setViewportSize({ width: device.width, height: device.height })
     const more = page.getByRole('button', { name: 'More actions', exact: true })
@@ -210,6 +214,7 @@ describe('Open in Session menus', () => {
     const launches: { app: string; path: string }[] = []
     await nativeRoutes(context, ['vscode', 'cursor', 'finder'], async (body) => { launches.push(body); return response.promise })
     const page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     await openSeed(page, scaffold.authenticatedUrl)
     const background = page.locator(`[data-row-key="session:${OTHER}"]`)
     await background.click({ button: 'right' })
@@ -238,6 +243,7 @@ describe('Open in Session menus', () => {
       const context = await isolated.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'en-US' })
       await nativeRoutes(context, ['vscode', 'cursor', 'finder', 'windowsterminal'], async () => 200)
       const page = await context.newPage()
+      await startWithWorkspaceGrouping(page)
       await openSeed(page, scaffold.authenticatedUrl)
       await page.getByRole('button', { name: 'More actions', exact: true }).click()
       const parent = page.getByRole('menuitem', { name: 'Open in', exact: true })
@@ -310,6 +316,7 @@ describe('Open in Session menus', () => {
     onTestFinished(() => context.close())
     await nativeRoutes(context, catalog, async () => 200)
     const page = await context.newPage()
+    await startWithWorkspaceGrouping(page)
     await openSeed(page, scaffold.authenticatedUrl)
     await page.getByRole('button', { name: 'More actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Copy Session as Markdown', exact: true }).waitFor()

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { compareOrRefreshGolden, launchWebScaffold, watchConsole, webSnapshotMode } from './scaffold.ts'
-import { saveFailureShot } from './support.ts'
+import { saveFailureShot, startWithWorkspaceGrouping } from './support.ts'
 
 const NOTICE_EXPECTED = fileURLToPath(new URL('./expected/new-session-refused/notice.expected.md', import.meta.url))
 const MODE = webSnapshotMode()
@@ -28,6 +28,7 @@ describe.skipIf(MODE === 'record')('web e2e: refused New Session', () => {
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
+      await startWithWorkspaceGrouping(page)
       const tripwire = watchConsole(page)
       try {
         await Promise.all([
