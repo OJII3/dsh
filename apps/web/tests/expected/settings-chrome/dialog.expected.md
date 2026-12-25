@@ -21,8 +21,6 @@
     - button "减小字号"
     - text: px
     - button "更多字体设置"
-    - text: 安装应用 将 DeepSeek Harness 作为应用安装到当前设备。
-    - button "安装"
   - region "会话偏好":
     - heading "会话偏好" [level=3]
     - text: 会话默认权限 选择新会话的默认权限模式

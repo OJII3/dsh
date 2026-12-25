@@ -111,8 +111,6 @@ describe('ui-settings-general apply', () => {
     // The nav label is a locale-following thunk; owners resolve at read time.
     expect(generalLabel(c)).toBe('通用设置')
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
-    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id))
-      .toEqual(['install-app'])
     // The shared developer-tool control belongs to General; onboarding remains feature-owned.
     expect(c.ctx.slots.spec('settings.general.group')).toEqual({ kind: 'list', scope: 'root' })
     expect(c.ctx.slots.entries('settings.general.group.display.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools'])
@@ -180,7 +178,6 @@ describe('ui-settings-general apply', () => {
     onTestFinished(() => { vi.unstubAllGlobals() })
     const { c } = await client(mock, start)
     const versionRow = c.ctx.slots.entries('settings.general.group.updates.item').find(row => row.options.id === 'current-version')!
-    expect(c.ctx.slots.entries('settings.general.item').some(row => row.options.id === 'install-app')).toBe(false)
     const versionInjected = versionRow.inject!()
     const versionHooks = versionInjected.hooks as CurrentVersionRowInjected['hooks']
     const unlock = versionInjected.unlock as CurrentVersionRowInjected['unlock']

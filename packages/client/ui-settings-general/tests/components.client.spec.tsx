@@ -18,8 +18,6 @@ import { DesktopChannelRow, DesktopChannelToast } from '../src/client/DesktopCha
 import { DesktopChannelSource } from '../src/client/desktop-channel-source.ts'
 import type { DesktopChannelChangeResult, DesktopChannelState } from '../src/types.ts'
 import { DeveloperToolsRow } from '../src/client/DeveloperToolsRow.tsx'
-import { InstallAppRow } from '../src/client/InstallAppRow.tsx'
-import type { PwaInstallSnapshot } from '../src/client/pwa-install-source.ts'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { SettingsDescribeMirror } from '@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts'
 import { SettingsDocumentStore } from '../src/client/settings-document-store.ts'
@@ -110,57 +108,6 @@ it('toggles developer tools using the accepted setting and disables duplicate wr
   finish()
   await waitFor(() => { expect(toggle.getAttribute('aria-checked')).toBe('true') })
   expect(toggle.hasAttribute('disabled')).toBe(false)
-})
-
-describe('InstallAppRow', () => {
-  function mount(overrides: Partial<PwaInstallSnapshot> = {}) {
-    const store = createSnapshotStore<PwaInstallSnapshot>({
-      standalone: false,
-      installed: false,
-      prompting: false,
-      guidance: false,
-      failed: false,
-      ...overrides,
-    })
-    const promptInstall = vi.fn(async () => {})
-    const view = render(
-      <InstallAppRow {...kit} t={t} useInstallApp={bindSnapshotSelector(store)} promptInstall={promptInstall} />,
-    )
-    return { view, store, promptInstall }
-  }
-
-  it('shows the install action and calls the browser prompt owner', () => {
-    const { promptInstall } = mount()
-    expect(screen.getByText('Install app')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Install' }))
-    expect(promptInstall).toHaveBeenCalledOnce()
-  })
-
-  it('shows guidance and a refused-prompt alert', () => {
-    const { view, store } = mount({ guidance: true })
-    expect(screen.getByText(en['installApp.guidance'])).toBeTruthy()
-    act(() => {
-      store.update((state) => {
-        state.guidance = false
-        state.failed = true
-      })
-    })
-    expect(screen.getByRole('alert').textContent).toBe(en['installApp.failed'])
-    view.unmount()
-  })
-
-  it('disables the action while the browser prompt is open', () => {
-    mount({ prompting: true })
-    expect(screen.getByRole('button', { name: 'Install' }).hasAttribute('disabled')).toBe(true)
-  })
-
-  it.each([
-    { standalone: true },
-    { installed: true },
-  ])('hides itself for an installed or standalone page', (state) => {
-    const { view } = mount(state)
-    expect(view.container.textContent).toBe('')
-  })
 })
 
 describe('chrome content', () => {
