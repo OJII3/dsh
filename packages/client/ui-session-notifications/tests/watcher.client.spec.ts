@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /** Completed-turn and input-request event derivation from the Session status table. */
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { ISessions, SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
-import { SessionId } from '@deepseek-ai/dsh-session/types'
+import { SessionId, type SessionOrigin } from '@deepseek-ai/dsh-session/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   installSessionNotificationWatcher,
+  type SessionNotificationEvent,
   type SessionNotificationStatus,
 } from '../src/client/watcher.ts'
 
@@ -20,7 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function row(id: SessionId, mainView = false) {
+function row(id: SessionId, mainView = false, origin?: SessionOrigin, parentId?: SessionId) {
   return {
     id,
     title: `Title ${id}`,
@@ -29,6 +30,8 @@ function row(id: SessionId, mainView = false) {
     retainedBy: mainView ? { mainView: 1 } : {},
     blank: false,
     updatedAt: 1,
+    ...(origin === undefined ? {} : { origin }),
+    ...(parentId === undefined ? {} : { parentId }),
   }
 }
 
@@ -47,6 +50,7 @@ function pending(key: string, kind: string): SessionPendingInteraction {
 }
 
 function bench(ready = true) {
+  const subagentAddress = vi.fn<ISessions['subagentAddress']>(() => undefined)
   const list = createSnapshotStore<SessionListState>({
     ids: [first], byId: { [first]: row(first) }, phase: 'ready', projectionsBySession: {},
   }, { flush: 'sync' })
@@ -59,6 +63,7 @@ function bench(ready = true) {
         session: openStates.get(id)!,
       }
       : undefined,
+    subagentAddress,
   }
   const statusStore = createSnapshotStore<SessionStatusSnapshot>(new Map(), { flush: 'sync' })
   const readyStore = createSnapshotStore(ready, { flush: 'sync' })
@@ -67,11 +72,11 @@ function bench(ready = true) {
     subscribe: listener => statusStore.subscribe(listener),
     readingReady: readyStore,
   }
-  const emit = vi.fn()
+  const emit = vi.fn<(event: SessionNotificationEvent) => void>()
   const publish = (entries: [SessionId, SessionStatus][]): void => {
     statusStore.set(new Map(entries))
   }
-  return { sessions, sessionsCast: sessions as never, status, readyStore, emit, publish, list, openStates }
+  return { sessions, sessionsCast: sessions as never, status, readyStore, emit, publish, list, openStates, subagentAddress }
 }
 
 function watch(b: ReturnType<typeof bench>) {
@@ -195,5 +200,67 @@ describe('installSessionNotificationWatcher', () => {
     b.publish([[first, statusOf({ completedTurn: 2 })]])
     b.readyStore.set(false)
     expect(b.emit).not.toHaveBeenCalled()
+  })
+
+  it('skips subagent-origin rows while ordinary, forked, side, and rewind Sessions still notify', () => {
+    const fork = SessionId('fork')
+    const subagent = SessionId('subagent')
+    const side = SessionId('side')
+    const rewind = SessionId('rewind')
+    const ids = [first, fork, subagent, side, rewind]
+    const b = bench()
+    b.list.set({
+      ids,
+      byId: {
+        [first]: row(first),
+        [fork]: row(fork, false, undefined, first),
+        [subagent]: row(subagent, false, 'subagent', first),
+        [side]: row(side, false, 'side'),
+        [rewind]: row(rewind, false, 'rewind'),
+      },
+      phase: 'ready',
+      projectionsBySession: {},
+    })
+    const status = (completedTurn: number, key: string, kind: string): [SessionId, SessionStatus][] =>
+      ids.map((id): [SessionId, SessionStatus] => [id, statusOf({ completedTurn, pendingInteraction: pending(key, kind) })])
+    b.publish(status(1, 'approval:1', 'approval'))
+    const dispose = watch(b)
+    expect(b.emit).not.toHaveBeenCalled()
+
+    b.publish(status(2, 'question:2', 'question'))
+    expect(b.emit.mock.calls.map(([event]) => event)).toEqual([
+      { kind: 'turn', sessionId: first, failed: false },
+      { kind: 'input', sessionId: first, interactionKind: 'question' },
+      { kind: 'turn', sessionId: fork, failed: false },
+      { kind: 'input', sessionId: fork, interactionKind: 'question' },
+      { kind: 'turn', sessionId: side, failed: false },
+      { kind: 'input', sessionId: side, interactionKind: 'question' },
+      { kind: 'turn', sessionId: rewind, failed: false },
+      { kind: 'input', sessionId: rewind, interactionKind: 'question' },
+    ])
+    dispose()
+  })
+
+  it('skips addressed subagent Sessions missing from the list while unlisted ordinary Sessions still notify', () => {
+    const subagent = SessionId('subagent')
+    const unlisted = SessionId('unlisted')
+    const ids = [first, subagent, unlisted]
+    const b = bench()
+    b.subagentAddress.mockImplementation(id => id === subagent
+      ? { parentSessionId: first, childSessionId: subagent, mode: 'continuable' }
+      : undefined)
+    const status = (completedTurn: number, key: string, kind: string): [SessionId, SessionStatus][] =>
+      ids.map((id): [SessionId, SessionStatus] => [id, statusOf({ completedTurn, pendingInteraction: pending(key, kind) })])
+    b.publish(status(1, 'approval:1', 'approval'))
+    const dispose = watch(b)
+    b.publish(status(2, 'question:2', 'question'))
+    expect(b.emit.mock.calls.map(([event]) => event)).toEqual([
+      { kind: 'turn', sessionId: first, failed: false },
+      { kind: 'input', sessionId: first, interactionKind: 'question' },
+      { kind: 'turn', sessionId: unlisted, failed: false },
+      { kind: 'input', sessionId: unlisted, interactionKind: 'question' },
+    ])
+    expect(b.subagentAddress).toHaveBeenCalledWith(subagent)
+    dispose()
   })
 })

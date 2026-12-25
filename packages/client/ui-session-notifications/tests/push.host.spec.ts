@@ -63,10 +63,13 @@ async function tempDir(): Promise<string> {
   return dir
 }
 
-function fakeSession(id = sessionId): Session {
+function fakeSession(
+  id = sessionId,
+  header: { origin?: 'subagent' | 'side' | 'rewind'; parentSession?: SessionId } = {},
+): Session {
   return {
     id,
-    header: { id, cwd: undefined },
+    header: { id, cwd: undefined, ...header },
   } as never
 }
 
@@ -273,6 +276,62 @@ describe('SessionNotificationTriggers', () => {
     settleApproval()
     settleApproval()
     expect(input).toHaveBeenCalledTimes(4)
+  })
+
+  it('ignores subagent-origin Sessions while ordinary, forked, side, and rewind Sessions still notify', () => {
+    const turn = vi.fn()
+    const input = vi.fn()
+    const triggers = new SessionNotificationTriggers({ turn, input })
+    const subagent = fakeSession(SessionId('subagent'), { origin: 'subagent' })
+    const settleSubagent = triggers.observeInput(subagent, 'approval')
+    settleSubagent()
+    settleSubagent()
+    triggers.onTurnEnd(subagent, 1, false)
+    expect(turn).not.toHaveBeenCalled()
+    expect(input).not.toHaveBeenCalled()
+
+    const ordinary = fakeSession(SessionId('ordinary'))
+    const fork = fakeSession(SessionId('fork'), { parentSession: ordinary.id })
+    const side = fakeSession(SessionId('side'), { origin: 'side' })
+    const rewind = fakeSession(SessionId('rewind'), { origin: 'rewind' })
+    for (const session of [ordinary, fork, side, rewind]) {
+      triggers.onTurnEnd(session, 1, false)
+      triggers.observeInput(session, 'approval')()
+    }
+    const custom = fakeSession(SessionId('custom'))
+    triggers.observeInput(custom, 'custom')()
+    expect(turn.mock.calls).toEqual([
+      [ordinary, 1, false],
+      [fork, 1, false],
+      [side, 1, false],
+      [rewind, 1, false],
+    ])
+    expect(input.mock.calls).toEqual([
+      [ordinary, 'approval'],
+      [fork, 'approval'],
+      [side, 'approval'],
+      [rewind, 'approval'],
+      [custom, 'custom'],
+    ])
+  })
+
+  it('settles a superseded request silently and tolerates a Session forgotten before settlement', () => {
+    const input = vi.fn()
+    const triggers = new SessionNotificationTriggers({ turn: vi.fn(), input })
+    const session = fakeSession()
+    const settleApproval = triggers.observeInput(session, 'approval')
+    const settleQuestion = triggers.observeInput(session, 'question')
+    settleApproval()
+    const forgotten = fakeSession(SessionId('forgotten'))
+    const settleForgotten = triggers.observeInput(forgotten, 'approval')
+    triggers.forget(forgotten.id)
+    expect(() => { settleForgotten() }).not.toThrow()
+    settleQuestion()
+    expect(input.mock.calls).toEqual([
+      [session, 'approval'],
+      [session, 'question'],
+      [forgotten, 'approval'],
+    ])
   })
 })
 
@@ -735,6 +794,43 @@ describe('SessionPushService', () => {
     expect(sentPayloads(transport)[1]!.body).toBe('Plan waiting for your review')
     questionGate.resolve(undefined)
     await question
+  })
+
+  it('sends no Web Push for subagent-origin turns or input requests while ordinary and forked Sessions still notify', async () => {
+    const subagent = fakeSession(sessionId, { origin: 'subagent' })
+    const sub = await boot({}, { sessionTitle: 'Session title' })
+    await sub.ctx.sessionPush.subscribe({ subscription: subscription(), locale: 'en' })
+    sub.ctx.emit('session/event', subagent, {
+      type: 'turn/end', seq: 1, time: 1, data: { turn: 1, reason: { kind: 'completed' } },
+    } as never)
+    await sub.ctx.waterfall('approval/request', { agent: fakeAgent(subagent), toolName: 'bash' } as never, (() => Promise.resolve('allowed')) as never)
+    await sub.ctx.waterfall('user-questions/request', {
+      agent: fakeAgent(subagent),
+      questions: [{ id: 'question', question: 'Continue?', options: [{ label: 'Yes' }] }],
+    } as never, (() => Promise.resolve({ answers: [] })) as never)
+    await sub.ctx.fiber.dispose()
+    expect(sub.transport.calls).toEqual([])
+
+    const ordinary = await boot({}, { sessionTitle: 'Session title' })
+    await ordinary.ctx.sessionPush.subscribe({ subscription: subscription(), locale: 'en' })
+    const session = fakeSession()
+    ordinary.ctx.emit('session/event', session, {
+      type: 'turn/end', seq: 1, time: 1, data: { turn: 1, reason: { kind: 'completed' } },
+    } as never)
+    await vi.waitFor(() => { expect(ordinary.transport.calls).toHaveLength(1) })
+    expect(sentPayloads(ordinary.transport)[0]).toMatchObject({ sessionId, body: 'Turn finished' })
+    await ordinary.ctx.waterfall('approval/request', { agent: fakeAgent(session), toolName: 'bash' } as never, (() => Promise.resolve('allowed')) as never)
+    await vi.waitFor(() => { expect(ordinary.transport.calls).toHaveLength(2) })
+    expect(sentPayloads(ordinary.transport)[1]!.body).toBe('Waiting for your approval')
+    const fork = fakeSession(SessionId('fork'), { parentSession: sessionId })
+    ordinary.ctx.emit('session/event', fork, {
+      type: 'turn/end', seq: 1, time: 1, data: { turn: 1, reason: { kind: 'completed' } },
+    } as never)
+    await vi.waitFor(() => { expect(ordinary.transport.calls).toHaveLength(3) })
+    expect(sentPayloads(ordinary.transport)[2]).toMatchObject({ sessionId: 'fork', body: 'Turn finished' })
+    await ordinary.ctx.waterfall('approval/request', { agent: fakeAgent(fork), toolName: 'bash' } as never, (() => Promise.resolve('allowed')) as never)
+    await vi.waitFor(() => { expect(ordinary.transport.calls).toHaveLength(4) })
+    expect(sentPayloads(ordinary.transport)[3]!.body).toBe('Waiting for your approval')
   })
 
   it('prunes subscriptions reported gone by the push service', async () => {
