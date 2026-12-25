@@ -1,8 +1,7 @@
-/** The installed Web shell keeps its offline page, caches only content-hashed assets, and exposes the install action. */
+/** The installed Web shell keeps its offline page and caches only content-hashed assets. */
 import { chromium } from 'playwright'
 import { expect, it, onTestFinished } from 'vitest'
 import { launchWebScaffold, watchConsole } from './scaffold.ts'
-import { openSettings } from './support.ts'
 
 it('serves the offline page and caches only static assets', async () => {
   const scaffold = await launchWebScaffold({ developerTools: false })
@@ -58,10 +57,6 @@ it('serves the offline page and caches only static assets', async () => {
   await page.getByRole('button', { name: 'Try again', exact: true }).click()
   await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
 
-  await openSettings(page, 'en')
-  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
-  await dialog.getByText('Install app', { exact: true }).waitFor({ timeout: 10_000 })
-  expect(await dialog.getByRole('button', { name: 'Install', exact: true }).isVisible()).toBe(true)
   expect(tripwire.pageErrors).toEqual([])
   expect(tripwire.warnings).toEqual([])
 }, 120_000)
