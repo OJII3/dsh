@@ -3,7 +3,7 @@
  * Built-in actions use context menus. External React entries keep the Session menu slot.
  * @see [Session row actions](../../README.md#session-row-actions)
  */
-import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconArrowBigUpOutlineRegular, IconBranchOutlineRegular, IconCheckCircleOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SessionMenu } from './session-actions/SessionMenu.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { Context } from '@deepseek-ai/cordis'
@@ -41,6 +41,10 @@ import { EditProjectDialog } from './EditProjectDialog.tsx'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
 import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
+import {
+  NO_SETTLE_OVERRIDES, settleAction, settleSubjectFromSession, type SettleOverrideState,
+} from './settle.ts'
+import { currentRowSessionId, owningGroupKey, owningParentFolder, UNGROUPED_KEY } from './tree.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
 import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
 import { derive } from './session-actions/derived.ts'
@@ -157,6 +161,30 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const viewHandle = createWorkspaceViewStore()
   const viewInstance = viewHandle.create()
   const viewStore: typeof viewHandle = { ...viewHandle, create: () => viewInstance }
+  const revealOwningGroup = (sessionId: SessionId): void => {
+    const snapshot = viewInstance.getSnapshot()
+    if (snapshot.groupBy === 'flat') return
+    const items = workspaces.list.getSnapshot().items
+    const owner = owningGroupKey(items, sessionId)
+    viewInstance.actions.setGroupExpanded(owner, true)
+    if (snapshot.groupBy !== 'workspace-tree' || owner === UNGROUPED_KEY) return
+    const paths = items.map(workspace => workspace.path)
+    let workspace = items.find(item => item.workspaceId === owner)
+    while (workspace !== undefined) {
+      const parentPath = owningParentFolder(workspace.path, paths)
+      if (parentPath === undefined) break
+      const parent = items.find(item => item.path === parentPath)
+      if (parent === undefined) break
+      viewInstance.actions.setGroupExpanded(parent.workspaceId, true)
+      workspace = parent
+    }
+  }
+  const settleActivityAt = (sessionId: SessionId): number =>
+    sessions.list.getSnapshot().byId[sessionId]?.updatedAt ?? 0
+  const applySettleOverride = (sessionId: SessionId, state: SettleOverrideState): void => {
+    viewInstance.actions.setSettleOverride(sessionId, state, settleActivityAt(sessionId))
+    if (state === 'active') revealOwningGroup(sessionId)
+  }
   const rowToast = createSnapshotStore<RowToastState | null>(null)
   let toastSeq = 0
   const notify = (toast: RowToast): void => { rowToast.set({ ...toast, seq: ++toastSeq }) }
@@ -204,6 +232,13 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const dialogsFlowSource = flowSource('workspace.dialogs.directoryFlow')
   const openSession: WorkspaceBrowserInjected['open'] = (sessionId) => {
     uiWorkspace.openSession(sessionId)
+  }
+  const settleSession = (sessionId: SessionId): void => {
+    applySettleOverride(sessionId, 'settled')
+    notify({ kind: 'settled', sessionId })
+  }
+  const unsettleSession = (sessionId: SessionId): void => {
+    applySettleOverride(sessionId, 'active')
   }
   // Registry-global sets as Sets, rebuilt only when the Workspace snapshot changes.
   const pinnedSet = derive(workspaces.list, snapshot => new Set<SessionId>(snapshot.pinnedSessionIds))
@@ -311,6 +346,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const toastActions = {
     undoArchive: unarchiveSession,
     showArchived: () => { viewInstance.actions.setArchivedFilter('show') },
+    undoSettle: unsettleSession,
     openForkSource: (sessionId: SessionId) => {
       if (workspaces.list.getSnapshot().archivedSessionIds.includes(sessionId)) {
         notify({ kind: 'archivedNotOpenable' })
@@ -352,6 +388,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       'workspace.archive': IconArchiveOutlineRegular, 'workspace.unarchive': IconUnarchiveOutlineRegular,
       'workspace.fork': IconBranchOutlineRegular, 'workspace.copy': IconCopyOutlineRegular,
       'workspace.markRead': IconMailReadOutlineRegular, 'workspace.markUnread': IconMailUnreadOutlineRegular,
+      'workspace.settle': IconCheckCircleOutlineRegular, 'workspace.unsettle': IconArrowBigUpOutlineRegular,
     })) yield ctx.slots.register({ name: 'contextMenu.icon', key }, Icon)
   })
   ctx.effect(() => ctx.contextMenus.register({
@@ -419,7 +456,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     hooks: { workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
       headerActionCount,
       searchRetryMs: config.searchRetryMs, searchRetryMaxMs: config.searchRetryMaxMs,
-      workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
+      workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
+      settleAfterDays: config.settleAfterDays },
   })
   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
     createWorkspace: input => workspaces.create(input),
@@ -454,6 +492,37 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     ...pinInjected(), ...archiveInjected(), ...renameInjected(), ...forkInjected(), ...sessionIdInjected(),
     markSession,
   })
+  // Settlement is browser-local: resolve it live from the list, status, registry,
+  // viewing store, and Config, and keep the contribution while this plugin lives.
+  ctx.effect(() => ctx.contextMenus.register({
+    id: 'session.settle', target: 'session', order: 350,
+    observe: () => [
+      sessions.list, ctx.locale, workspaces.list, ctx.uiSession.sessionStatus, viewInstance, config.settleAfterDays,
+    ],
+    resolve: ({ sessionId }) => {
+      const list = sessions.list.getSnapshot()
+      const summary = list.byId[sessionId]
+      if (summary === undefined) return []
+      const snapshot = workspaces.list.getSnapshot()
+      const action = settleAction(settleSubjectFromSession(
+        summary, list, ctx.uiSession.sessionStatus.getSnapshot(),
+        { pinnedSessionIds: snapshot.pinnedSessionIds, archivedSessionIds: snapshot.archivedSessionIds },
+      ), {
+        now: Date.now(),
+        settleAfterDays: config.settleAfterDays.get(),
+        overrides: viewInstance.getSnapshot().settleOverrides ?? NO_SETTLE_OVERRIDES,
+        current: currentRowSessionId(list),
+      })
+      if (action === undefined) return []
+      const settling = action === 'settle'
+      return [{
+        id: 'settle',
+        label: ctx.locale.bind(NS)(settling ? 'menu.settleSession' : 'menu.unsettleSession'),
+        icon: { key: settling ? 'workspace.settle' : 'workspace.unsettle' },
+        run: () => { (settling ? settleSession : unsettleSession)(sessionId) },
+      }]
+    },
+  }), 'ui-workspace: settle menu')
   ctx.slots.inject('sidebar.workspaces.session.row.action', function* () {
     yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'archive', order: 100, locale: NS, inject: archiveInjected }, ArchiveSessionRowButton)
     yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'pin', order: 200, locale: NS, inject: pinInjected }, PinSessionRowButton)

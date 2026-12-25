@@ -325,6 +325,8 @@ export type WorkspaceBrowserInjected = {
     workspaceActionRequest: HostObservable<WorkspaceActionRequest | null>
     /** Instance id of the element that opened the shared context menu. */
     contextMenuOpener: HostObservable<string | null>
+    /** Days of quiet before automatic settlement; zero or undefined disables automatic settlement. */
+    settleAfterDays: HostObservable<number | undefined>
     /**
      * Fixed Host facts, reached through a hook rather than injected as values:
      * the renderer memoizes an entry's inject result for the registration's
@@ -417,6 +419,8 @@ export type RowToast =
   | { kind: 'defaultWorkspaceFailed' }
   | { kind: 'forkRequiresOpen'; sessionId: SessionId }
   | { kind: 'shortcutForkFailed'; reason: 'unavailable' | 'failed' }
+  /** A Session was moved into the Settled shelf by an explicit user action. */
+  | { kind: 'settled'; sessionId: SessionId }
   /**
    * An explicit New Session request that failed. `message` is untranslated:
    * a Host refusal as `code: message` — the stable code stays in the copy so
@@ -557,6 +561,8 @@ export interface RowToastActions {
   showArchived: () => void
   /** Open the fork source without retrying the fork. */
   openForkSource: (sessionId: SessionId) => void
+  /** Restore a settled Session to the active list from its notice. */
+  undoSettle: (sessionId: SessionId) => void
 }
 
 /** Props of the rename dialog entry in `shell.overlay`. */

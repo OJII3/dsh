@@ -23,7 +23,7 @@ import {
   acknowledgeReloadConnectionLoss, assertFixtureInventory, captureStableAria, compareOrRefreshGolden, fixtureUserPrompts,
   launchWebScaffold, recordFixture, seedSession, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { expandOwningTurnProcess, newEnglishPage, saveFailureShot } from './support.ts'
+import { expandOwningTurnProcess, newEnglishPage, pinBrowserClock, saveFailureShot } from './support.ts'
 import { expectWrappedTerminalCommand } from './terminal-command-browser.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('../../../snapshots/web/navigation-panes', import.meta.url))
@@ -150,6 +150,7 @@ describe('web e2e: navigation & panes over a rich seeded session', () => {
 
   beforeEach(async () => {
     page = await newEnglishPage(browser)
+    await pinBrowserClock(page, Date.UTC(2026, 0, 2))
     tripwire = watchConsole(page)
     slotErrors = []
     page.on('console', (message) => {

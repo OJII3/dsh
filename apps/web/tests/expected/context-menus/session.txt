@@ -2,5 +2,6 @@ Pin session
 Rename
 Mark as unread
 Fork session
+Settle session
 Copy Session ID
 Archive session

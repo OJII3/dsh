@@ -10,6 +10,7 @@ import type {
   EnvironmentId, EnvironmentView, IWorkspaces, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { HostObservable, PropsRenderSlots, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ShortcutCommand } from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -252,6 +253,11 @@ function sessionMenuActions(ctx: Context) {
   }
 }
 
+/** Resolve one Session menu occurrence for the live state of the bench. */
+function resolveSessionMenu(ctx: Context, sessionId: SessionId) {
+  return ctx.contextMenus.resolve({ kind: 'session', value: { sessionId, displayTitle: String(sessionId) } })
+}
+
 /** The viewing-store instance the browser's declared handle hands the renderer. */
 function viewInstance(slots: SlotRegistry) {
   const browser = slots.entries('sidebar.workspaces')[0]!
@@ -373,7 +379,7 @@ describe('ui-workspace apply', () => {
     expect(b.slots.entries('workspace.toast').map(row => row.options.key)).toEqual([
       'readingFailed',
       'sessionIdCopied', 'sessionIdCopyFailed', 'pinFailed', 'unpinFailed', 'archivedNotOpenable',
-      'defaultWorkspaceFailed', 'shortcutForkFailed', 'createFailed', 'forkRequiresOpen', 'archived', 'stoppedAndArchived',
+      'defaultWorkspaceFailed', 'shortcutForkFailed', 'createFailed', 'forkRequiresOpen', 'settled', 'archived', 'stoppedAndArchived',
       'workspaceSessionsArchived', 'workspaceSessionsActive', 'workspaceSessionsArchiveFailed',
     ])
     for (const registration of b.slots.entries('workspace.toast')) {
@@ -1363,5 +1369,124 @@ describe('Edit workspace wiring', () => {
     await expect(b.dialog.saveProject(workspace('alpha', ['blank']), { resources: dirs('/missing') })).rejects.toThrow('not a directory')
     await settled()
     expect(b.createSession).not.toHaveBeenCalled()
+  })
+})
+
+describe('Settled session actions', () => {
+  it('offers live settle and unsettle actions, raises the settled notice, and undoes it', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    b.setSessions(sessionState([
+      { ...summary('one', 1), displayTitle: 'One' },
+      { ...summary('current', 1), retainedBy: { mainView: 1 } },
+    ]))
+    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, settleAfterDays: 7 })).await()
+    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
+    expect(browser.hooks.settleAfterDays.getSnapshot()).toBe(7)
+    expect(b.slots.entries('contextMenu.icon').map(row => row.options.key))
+      .toEqual(expect.arrayContaining(['workspace.settle', 'workspace.unsettle']))
+    const view = viewInstance(b.slots)
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+    const item = (menu: ReturnType<typeof resolveSessionMenu>) =>
+      menu.source.getSnapshot().find(row => row.id === 'session.settle/settle')
+
+    // The selected Session is never settled automatically, even when it is old.
+    expect(item(resolveSessionMenu(b.ctx, sid('current')))).toMatchObject({ label: '收起会话', icon: { key: 'workspace.settle' } })
+
+    let menu = resolveSessionMenu(b.ctx, sid('one'))
+    expect(item(menu)).toMatchObject({ label: '恢复会话', icon: { key: 'workspace.unsettle' } })
+    const ids = menu.source.getSnapshot().map(row => row.id)
+    expect(ids.indexOf('session.fork/fork')).toBeLessThan(ids.indexOf('session.settle/settle'))
+    expect(ids.indexOf('session.settle/settle')).toBeLessThan(ids.indexOf('session.id/copy'))
+    menu.select('session.settle/settle')
+    expect(view.getSnapshot().settleOverrides?.one).toMatchObject({ state: 'active' })
+    expect(toast.hooks.toast.getSnapshot()).toBeNull()
+
+    menu = resolveSessionMenu(b.ctx, sid('one'))
+    expect(item(menu)).toMatchObject({ label: '收起会话', icon: { key: 'workspace.settle' } })
+    // The open menu follows the viewing store without being reopened.
+    view.actions.setSettleOverride('one', 'settled', 1)
+    await vi.waitFor(() => { expect(item(menu)).toMatchObject({ label: '恢复会话' }) })
+    view.actions.setSettleOverride('one', 'active', 1)
+    await vi.waitFor(() => { expect(item(menu)).toMatchObject({ label: '收起会话' }) })
+    menu.select('session.settle/settle')
+    expect(view.getSnapshot().settleOverrides?.one).toMatchObject({ state: 'settled' })
+    expect(toast.hooks.toast.getSnapshot()).toEqual({ kind: 'settled', sessionId: 'one', seq: 1 })
+
+    const settledToast = b.slots.entries('workspace.toast').find(row => row.options.key === 'settled')!
+    const display = (faceOf(settledToast) as ToastDisplayInjected<'settled'>).display(
+      { kind: 'settled', sessionId: sid('one'), seq: 1 }, b.locale.bind('workspace'), toast.dismissToast,
+    )
+    expect(display).toMatchObject({ text: '会话已收起', tone: 'success', holdMs: 6000 })
+    expect(display.actions).toHaveLength(1)
+    expect(display.actions![0]!.label).toBe('撤销')
+    display.actions![0]!.onClick()
+    expect(view.getSnapshot().settleOverrides?.one).toMatchObject({ state: 'active' })
+    expect(toast.hooks.toast.getSnapshot()).toBeNull()
+  })
+
+  it('hides the settle action for blocked Sessions and disables automatic settlement with a zero Config', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, settleAfterDays: 0 })).await()
+    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
+    expect(browser.hooks.settleAfterDays.getSnapshot()).toBe(0)
+    const settleItem = (sessionId: SessionId) =>
+      resolveSessionMenu(b.ctx, sessionId).source.getSnapshot().find(row => row.id === 'session.settle/settle')
+
+    // With automatic settlement disabled, an old Session still offers the manual action.
+    b.setSessions(sessionState([summary('old', 1)]))
+    expect(settleItem(sid('old'))).toMatchObject({ label: '收起会话' })
+    expect(settleItem(sid('missing'))).toBeUndefined()
+
+    b.setSessions(sessionState([{ ...summary('blank', 1), blank: true }]))
+    expect(settleItem(sid('blank'))).toBeUndefined()
+    b.setSessions(sessionState([{ ...summary('running', 1), running: true }]))
+    expect(settleItem(sid('running'))).toBeUndefined()
+
+    b.setSessions(sessionState([summary('pinned', 1)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['pinned'])], [], [sid('pinned')]))
+    expect(settleItem(sid('pinned'))).toBeUndefined()
+    b.setSessions(sessionState([summary('archived', 1)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['archived'])], [sid('archived')]))
+    expect(settleItem(sid('archived'))).toBeUndefined()
+
+    b.setSessions(sessionState([summary('pending', 1)]))
+    b.setWorkspaces(workspaceState([]))
+    b.status.table.set(new Map([[sid('pending'), {
+      running: false,
+      pendingInteraction: { key: 'approval:1', kind: 'approval', sessionId: sid('pending') } as SessionPendingInteraction,
+      completionUnread: false,
+      completionFailed: false,
+    }]]))
+    expect(settleItem(sid('pending'))).toBeUndefined()
+
+    // An unread completion is not a hard blocker: the user may still settle it manually.
+    b.status.table.set(new Map([[sid('done'), {
+      running: false, pendingInteraction: undefined, completionUnread: true, completionFailed: false,
+    }]]))
+    b.setSessions(sessionState([summary('done', 1)]))
+    expect(settleItem(sid('done'))).toMatchObject({ label: '收起会话' })
+  })
+
+  it('expands the owning Workspace and its ancestors when a settled Session is restored', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, settleAfterDays: 7 })).await()
+    const view = viewInstance(b.slots)
+    view.actions.setGroupBy('workspace-tree')
+    view.actions.setGroupExpanded('root', false)
+    view.actions.setGroupExpanded('child', false)
+    b.setWorkspaces(workspaceState([
+      { ...workspace('root', []), path: '/projects/root' },
+      { ...workspace('child', ['old']), path: '/projects/root/child' },
+    ]))
+    b.setSessions(sessionState([summary('old', 1)]))
+
+    resolveSessionMenu(b.ctx, sid('old')).select('session.settle/settle')
+    expect(view.getSnapshot().groupExpansion).toMatchObject({ root: true, child: true })
   })
 })
