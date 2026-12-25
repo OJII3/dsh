@@ -868,7 +868,7 @@ describe('sidebar drawer', () => {
   it('opens the collapsed drawer on a right touch swipe across the chat content', () => {
     frameWidth = 390
     const { instance, sidebarOwner, getByTestId } = mountFrame()
-    swipe(getByTestId('main-content'), 30, 200, 100, 100, 1000)
+    swipe(getByTestId('main-content'), 30, 240, 100, 100, 1000)
     expect(sidebarOwner().collapsed).toBe(false)
     expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(true)
   })
@@ -884,7 +884,7 @@ describe('sidebar drawer', () => {
     try {
       act(() => {
         touch(main, 'touchstart', [{ identifier: 7, clientX: 30, clientY: 100 }])
-        touch(main, 'touchmove', [{ identifier: 7, clientX: 170, clientY: 100 }])
+        touch(main, 'touchmove', [{ identifier: 7, clientX: 225, clientY: 100 }])
       })
       expect(frame.hasAttribute('data-sidebar-swiping')).toBe(true)
       expect(frame.hasAttribute('data-sidebar-instant')).toBe(false)
@@ -913,9 +913,9 @@ describe('sidebar drawer', () => {
     const main = getByTestId('main-content')
     swipePath(main, [
       { x: 30, y: 100, at: 0 },
-      { x: 200, y: 100, at: 300 },
-      { x: 190, y: 100, at: 320 },
-      { x: 180, y: 100, at: 340 },
+      { x: 260, y: 100, at: 300 },
+      { x: 250, y: 100, at: 320 },
+      { x: 240, y: 100, at: 340 },
     ])
     expect(sidebarOwner().collapsed).toBe(true)
     expect(frame.hasAttribute('data-sidebar-swiping')).toBe(false)
@@ -926,7 +926,7 @@ describe('sidebar drawer', () => {
     const { instance, sidebarOwner, getByTestId } = mountFrame()
     act(() => { instance.actions.toggleSidebar() })
     expect(sidebarOwner().collapsed).toBe(false)
-    swipe(getByTestId('sidebar-content'), 200, 30, 100, 100, 1000)
+    swipe(getByTestId('sidebar-content'), 240, 30, 100, 100, 1000)
     expect(sidebarOwner().collapsed).toBe(true)
     expect(instance.getSnapshot().layoutInfo.narrowExpanded).toBe(false)
   })
@@ -943,7 +943,7 @@ describe('sidebar drawer', () => {
     try {
       act(() => {
         touch(drawer, 'touchstart', [{ identifier: 7, clientX: 250, clientY: 100 }])
-        touch(drawer, 'touchmove', [{ identifier: 7, clientX: 110, clientY: 100 }])
+        touch(drawer, 'touchmove', [{ identifier: 7, clientX: 55, clientY: 100 }])
       })
       expect(frame.hasAttribute('data-sidebar-swiping')).toBe(true)
       expect(sidebar.style.transform).toBe('translateX(-50%)')
@@ -971,7 +971,7 @@ describe('sidebar drawer', () => {
     const { frame, instance, sidebarOwner, getByTestId } = mountFrame()
     act(() => { instance.actions.toggleSidebar() })
     swipePath(getByTestId('sidebar-content'), [
-      { x: 200, y: 100, at: 0 },
+      { x: 250, y: 100, at: 0 },
       { x: 30, y: 100, at: 300 },
       { x: 40, y: 100, at: 320 },
       { x: 50, y: 100, at: 340 },
@@ -1099,7 +1099,7 @@ describe('sidebar drawer', () => {
     const main = getByTestId('main-content')
     const leading = getByTestId('shell.leading-content')
     expect(tracks(frame)).toEqual([0, 0])
-    expect(sidebarOwner()).toEqual({ collapsed: true, width: 280, drawer: true, animating: false })
+    expect(sidebarOwner()).toEqual({ collapsed: true, width: 390, drawer: true, animating: false })
     expect(sidebar.parentElement?.hasAttribute('inert')).toBe(true)
     const mask = frame.querySelector('[data-sidebar-mask]')
     expect(mask).not.toBeNull()
@@ -1119,6 +1119,18 @@ describe('sidebar drawer', () => {
     expect(getByTestId('main-content')).toBe(main)
     expect(getByTestId('shell.leading-content')).toBe(leading)
     expect(frame.querySelector('[data-sidebar-mask]')).toBe(mask)
+  })
+
+  it('fills the frame at 480px and returns to the sidebar preference at 481px', () => {
+    frameWidth = 480
+    const { getByTestId, instance, sidebarOwner } = mountFrame()
+    act(() => { instance.actions.toggleSidebar() })
+    const sidebar = getByTestId('sidebar-content').parentElement!
+    expect(sidebarOwner()).toMatchObject({ collapsed: false, drawer: true, width: 480 })
+    expect(sidebar.style.width).toBe('480px')
+    resize(481)
+    expect(sidebarOwner()).toMatchObject({ collapsed: false, drawer: true, width: 280 })
+    expect(sidebar.style.width).toBe('280px')
   })
 
   it('closes the drawer on navigation and restores the rail at 768px', () => {
