@@ -20,7 +20,7 @@ import {
   webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
-import { newEnglishPage, saveFailureShot } from './support.ts'
+import { newEnglishPage, saveFailureShot, startWithWorkspaceGrouping } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/markdown-wide-table', import.meta.url))
 const GEOMETRY_EXPECTED = fileURLToPath(
@@ -354,6 +354,7 @@ describe('web e2e: Markdown tables wrap before scrolling inside the message colu
     const touchPage = await context.newPage()
     const touchConsole = watchConsole(touchPage)
     onTestFailed(() => saveFailureShot(touchPage, `markdown-wide-table-touch-${engine}`))
+    await startWithWorkspaceGrouping(touchPage)
     await touchPage.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     const group = touchPage.getByRole('treeitem').first()
     await touchPage.getByRole('button', { name: 'Open sidebar', exact: true }).first().click()
@@ -504,6 +505,7 @@ describe('web e2e: Markdown tables wrap before scrolling inside the message colu
     const hidpiTripwire = watchConsole(hidpiPage)
     try {
       onTestFailed(() => saveFailureShot(hidpiPage, 'web-e2e-markdown-wide-table-hidpi'))
+      await startWithWorkspaceGrouping(hidpiPage)
       await hidpiPage.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
       await hidpiPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
       const groupRow = hidpiPage.locator('[role="treeitem"]').first()
