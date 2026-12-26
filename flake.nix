@@ -275,10 +275,13 @@ PY
               -path '*/dsh-experimental-inspector/lib/index.js' -print0)
 
             mkdir -p "$out/bin"
+            # The plugin manager resolves pnpm through PATH when installing
+            # profile bundles, so the packaged CLI must find it at runtime.
             makeWrapper ${lib.getExe nodejs} "$out/bin/dsh" \
               --argv0 dsh \
               --add-flags "--expose-internals" \
-              --add-flags "$runtime/lib/bin.js"
+              --add-flags "$runtime/lib/bin.js" \
+              --suffix PATH : ${lib.makeBinPath [ pnpm ]}
 
             runHook postInstall
           '';
