@@ -2,6 +2,8 @@
 
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
 
+**Fork purpose:** this repository is a personal fork. It is never merged upstream; it tracks `upstream/master` while carrying local customizations. Upstream-contribution rules (PRs, labels, upgrade guides) apply only when a change targets upstream.
+
 ## Coding standards
 
 **Read and follow [DSH Core Guidelines](docs/core-guidelines/README.md) when coding.**
