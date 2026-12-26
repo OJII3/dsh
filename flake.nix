@@ -2,7 +2,7 @@
   description = "DeepSeek Harness (dsh) packaged for Nix";
 
   nixConfig = {
-    extra-substituters = [ "https://attic-march7th.ojii3.dev/dsh" ];
+    extra-substituters = [ "https://nix-cache.ojii3.dev" ];
     extra-trusted-public-keys = [ "dsh:jtVNNzZh0VZhkSoY8z5Ad6dIP7177dOwNWgc7HY8LDw=" ];
   };
 
