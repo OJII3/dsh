@@ -57,4 +57,4 @@ jobs:
           nix store sign --key-file "$key_file" --recursive "$OUT"
           AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
             AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
-            nix copy --to "s3://$R2_BUCKET?region=auto&endpoint=$R2_ENDPOINT&scheme=https&compression=zstd" "$OUT"
+            nix copy --to "s3://$R2_BUCKET?region=auto&endpoint=https://$R2_ENDPOINT&compression=zstd" "$OUT"
