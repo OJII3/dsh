@@ -133,57 +133,61 @@ export function SignInAttempt(props: SignInAttemptProps): ReactNode {
     }
   }
 
+  const promptHint = prompt === null ? null : <p className={css.attemptPrompt}>{prompt.message}</p>
+  const continueButton = prompt?.kind === 'select'
+    ? null
+    : (
+      <Button onClick={submitTyped} disabled={busy || prompt === null || typed.trim() === ''}>
+        {t('continue')}
+      </Button>
+    )
+  const runningContent = (
+    <>
+      <p className={css.attemptHint}>{t('browserHint')}</p>
+      {lastUrl === undefined
+        ? null
+        : <a className={css.link} href={lastUrl} target="_blank" rel="noreferrer">{t('openPage')}</a>}
+      {prompt?.kind === 'select'
+        ? (
+          <div className={css.choices} role="group" aria-label={prompt.message}>
+            <p className={css.attemptPrompt}>{prompt.message}</p>
+            {prompt.options?.map(option => (
+              <ChoiceButton key={option.id} id={option.id} busy={busy} onSubmit={submitChoice} label={option.label} />
+            ))}
+          </div>
+        )
+        : (
+          <>
+            {promptHint}
+            <label className={css.pasteField}>
+              <span className={css.pasteLabel}>{t('pasteLabel')}</span>
+              <input
+                className={css.pasteInput}
+                value={typed}
+                onChange={(event) => { setTyped(event.target.value) }}
+                onKeyDown={(event) => { if (event.key === 'Enter') void submit(typed) }}
+                placeholder={prompt?.placeholder ?? ''}
+                disabled={busy || prompt === null}
+                aria-label={t('pasteLabel')}
+              />
+            </label>
+            <p className={css.attemptHint}>{t('pasteHint')}</p>
+          </>
+        )}
+      <div className={css.actions}>
+        {continueButton}
+        <Button onClick={cancelAttempt} disabled={busy}>{t('cancel')}</Button>
+      </div>
+    </>
+  )
+
   return (
     <div className={css.attempt} role="group" aria-label={t('attemptTitle')}>
       <p className={css.attemptStatus} role="status">{phaseText(view, t)}</p>
       {message === undefined ? null : <p className={css.attemptNotice}>{message}</p>}
       {code === undefined ? null : <p className={css.attemptCode}>{t('code')}: <code>{code}</code></p>}
       {running
-        ? (
-          <>
-            <p className={css.attemptHint}>{t('browserHint')}</p>
-            {lastUrl === undefined
-              ? null
-              : <a className={css.link} href={lastUrl} target="_blank" rel="noreferrer">{t('openPage')}</a>}
-            {prompt?.kind === 'select'
-              ? (
-                <div className={css.choices} role="group" aria-label={prompt.message}>
-                  <p className={css.attemptPrompt}>{prompt.message}</p>
-                  {prompt.options?.map(option => (
-                    <ChoiceButton key={option.id} id={option.id} busy={busy} onSubmit={submitChoice} label={option.label} />
-                  ))}
-                </div>
-              )
-              : (
-                <>
-                  {prompt === null ? null : <p className={css.attemptPrompt}>{prompt.message}</p>}
-                  <label className={css.pasteField}>
-                    <span className={css.pasteLabel}>{t('pasteLabel')}</span>
-                    <input
-                      className={css.pasteInput}
-                      value={typed}
-                      onChange={(event) => { setTyped(event.target.value) }}
-                      onKeyDown={(event) => { if (event.key === 'Enter') void submit(typed) }}
-                      placeholder={prompt?.placeholder ?? ''}
-                      disabled={busy || prompt === null}
-                      aria-label={t('pasteLabel')}
-                    />
-                  </label>
-                  <p className={css.attemptHint}>{t('pasteHint')}</p>
-                </>
-              )}
-            <div className={css.actions}>
-              {prompt?.kind === 'select'
-                ? null
-                : (
-                  <Button onClick={submitTyped} disabled={busy || prompt === null || typed.trim() === ''}>
-                    {t('continue')}
-                  </Button>
-                )}
-              <Button onClick={cancelAttempt} disabled={busy}>{t('cancel')}</Button>
-            </div>
-          </>
-        )
+        ? runningContent
         : (
           <div className={css.actions}>
             <Button onClick={onClose}>{t('dismiss')}</Button>

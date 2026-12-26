@@ -18,7 +18,10 @@ export function apply(ctx, config) {
   })
   const fetchImpl = globalThis.fetch
   const observedFetch = async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    let url
+    if (typeof input === 'string') url = input
+    else if (input instanceof URL) url = input.href
+    else url = input.url
     if (init?.method === 'POST' && url.endsWith('/messages') && typeof init.body === 'string') {
       const body = JSON.parse(init.body)
       if (latest !== undefined && body.tools?.some(tool => tool.name === 'cache_tool_control')) {

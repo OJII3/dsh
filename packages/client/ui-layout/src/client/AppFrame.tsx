@@ -408,7 +408,11 @@ export function AppFrame({
       }
       if (!current.dragging) return
       const width = sidebarWidth
-      const progress = width <= 0 ? 0 : Math.min(1, Math.max(0, closing ? 1 + dx / width : dx / width))
+      let progress = 0
+      if (width > 0) {
+        const ratio = closing ? 1 + dx / width : dx / width
+        progress = Math.min(1, Math.max(0, ratio))
+      }
       const now = performance.now()
       const last = current.samples.at(-1)
       const previous = current.samples.at(-2)
@@ -461,6 +465,11 @@ export function AppFrame({
   // AppFrame.module.css reserves clearance for the seat's rendered controls.
   const leading = useMemo(() => renderSlot('shell.leading', {}), [renderSlot])
   const leadingMounted = drawer || darwin && sidebarCollapsed
+  const sidebarSwipeStyle = drawerSwipe === null
+    ? {}
+    : { transform: `translateX(${(drawerSwipe - 1) * 100}%)`, visibility: 'visible' as const }
+  let sidebarColStyle: (typeof sidebarSwipeStyle & { width: number }) | undefined
+  if (drawer) sidebarColStyle = { width: sidebarWidth, ...sidebarSwipeStyle }
 
   return (
     <div
@@ -491,15 +500,7 @@ export function AppFrame({
         style={drawerSwipe === null ? undefined : { opacity: drawerSwipe }}
         onClick={drawerOpen ? () => { actions.toggleSidebar() } : undefined} />}
       <div ref={sidebarColRef} className={css.sidebarCol}
-        style={drawer
-          ? {
-            width: sidebarWidth,
-            ...(drawerSwipe === null ? {} : {
-              transform: `translateX(${(drawerSwipe - 1) * 100}%)`,
-              visibility: 'visible' as const,
-            }),
-          }
-          : undefined}
+        style={sidebarColStyle}
         {...inertProps(drawer && sidebarCollapsed)}>
         {sidebar}
       </div>
