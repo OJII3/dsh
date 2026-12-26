@@ -14,7 +14,7 @@ permissions:
 
 env:
   # Keep the Nix build's TypeScript compiler selection aligned with every other workflow.
-  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+  DSH_LEGACY_TYPESCRIPT_COMPILER: ${{ vars.DSH_LEGACY_TYPESCRIPT_COMPILER }}
 
 jobs:
   dsh:
