@@ -58,3 +58,6 @@ native/system/test/bin/
 /Heap.*.heapsnapshot
 /report.*.json
 /review-*.html
+
+# Nix build output symlink.
+/result
