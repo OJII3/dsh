@@ -152,6 +152,8 @@ export function SignInSection(props: SignInSectionProps): ReactNode {
   if (!editing) return null
   if (flow === undefined || oauth === undefined) return null
 
+  let failureMessage: string | null = null
+  if (failed !== null) failureMessage = t(failed === 'read' ? 'loadFailed' : 'startFailed')
   return (
     <div className={css.section}>
       <div className={css.head}>
@@ -183,7 +185,7 @@ export function SignInSection(props: SignInSectionProps): ReactNode {
         <span>{t('planTerms')}</span>
         <a className={css.link} href={t('termsUrl')} target="_blank" rel="noreferrer">{t('learnMore')}</a>
       </p>
-      {failed === null ? null : <p className={css.error} role="alert">{t(failed === 'read' ? 'loadFailed' : 'startFailed')}</p>}
+      {failureMessage === null ? null : <p className={css.error} role="alert">{failureMessage}</p>}
       {attemptId === null
         ? null
         : (
