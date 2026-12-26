@@ -332,6 +332,8 @@ export interface LaunchOptions {
   computerUse?: true
   /** Keep the first-prompt title provider for plugin settings scenarios that issue no model calls. */
   keepSessionTitle?: true
+  /** Days without a new user prompt before quiet Sessions archive automatically; omitted disables it. */
+  autoArchiveAfterDays?: number
   /** Keep the shipped personalized recommendation rows, whose two card skills enter the model-visible skill catalog. */
   actionCards?: true
   /** Compare the replayed root Session; `read-only` also forbids refresh writes to a borrowed fixture. */
@@ -605,6 +607,8 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     // Without HMR the profile applies configuration changes at its next start.
     ...options.profile?.hmr === false ? [{ id: 'hmr', disabled: true }] : [],
     { id: 'ui-plugin-manager', config: { registryProbeEnabled: false } },
+    // Hermetic scenarios seed fixed-date Sessions; keep automatic archiving off unless a scenario tests it.
+    { id: 'ui-workspace', config: { archiveAfterDays: options.autoArchiveAfterDays ?? 0 } },
     ...mode === 'record' || options.deepSeekMissingCredential === true
       ? []
       : [{ id: 'agent-default-model', config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' } }],

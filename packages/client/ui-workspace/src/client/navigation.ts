@@ -207,7 +207,10 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     private readonly directoryPicker: ClientRemote['directoryPicker'],
     private readonly workspaces: IWorkspaces,
     private readonly sessions: ISessions,
-    private readonly view: Pick<WorkspaceViewStoreActions, 'pinSessionOrder' | 'placeForkOrder'>,
+    private readonly view: Pick<
+      WorkspaceViewStoreActions,
+      'pinSessionOrder' | 'placeForkOrder' | 'suppressAutoArchive' | 'pruneAutoArchiveSuppressions'
+    >,
     private readonly notify: (toast: RowToast) => void,
     recentViewLimit: ObservableSnapshot<number | undefined>,
     private readonly openEditProject: (workspaceId: WorkspaceId) => void,
@@ -464,6 +467,10 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   }
 
   async unarchiveSession(sessionId: SessionId): Promise<void> {
+    const updatedAt = this.sessions.list.getSnapshot().byId[sessionId]?.updatedAt
+    // Record suppression before the Host call so the archive-set snapshot that
+    // removes the Session cannot let automatic archiving see it unsuppressed.
+    this.view.suppressAutoArchive(sessionId, updatedAt ?? Date.now())
     await this.workspaces.unarchiveSession(sessionId)
   }
 
@@ -518,6 +525,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     let initial: 'waiting' | 'connecting' | 'done' = 'waiting'
     const reconcile = (): void => {
       if (this.lifetime.signal.aborted) return
+      this.view.pruneAutoArchiveSuppressions(this.sessions.list.getSnapshot().byId)
       if (this.clearArchivedCurrent()) return
       if (initial !== 'waiting' || this.restorationNavigation?.aborted === true) return
       const workspace = this.workspaces.list.getSnapshot()

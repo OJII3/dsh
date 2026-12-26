@@ -14,7 +14,7 @@ import { ArchiveToastEntry, ToastEntry, WorkspaceToast } from './Toast.tsx'
 export function registerToasts(
   ctx: Context,
   viewStore: WorkspaceViewStoreHandle,
-  actions: Pick<RowToastActions, 'undoArchive' | 'showArchived' | 'openForkSource' | 'undoSettle'>,
+  actions: Pick<RowToastActions, 'undoArchive' | 'showArchived' | 'openForkSource'>,
 ): void {
   // One mapping serves every archive notice: a single Session offers undo, while a Workspace
   // archive reports only its count because each Session is restored individually.
@@ -111,15 +111,6 @@ export function registerToasts(
         }),
       }),
     }, ToastEntry<PropsRuntime<'workspace.toast', 'forkRequiresOpen'>>)
-    yield ctx.slots.register({
-      name: 'workspace.toast', key: 'settled', locale: 'workspace',
-      inject: (): ToastDisplayInjected<'settled'> => ({
-        display: (notice, t, dismiss) => ({
-          text: t('toast.settled'), tone: 'success', holdMs: 6000,
-          actions: [{ label: t('toast.settledUndo'), onClick: () => { dismiss(); actions.undoSettle(notice.sessionId) } }],
-        }),
-      }),
-    }, ToastEntry<PropsRuntime<'workspace.toast', 'settled'>>)
     for (const key of ['archived', 'stoppedAndArchived', 'workspaceSessionsArchived'] as const) {
       yield ctx.slots.register({
         name: 'workspace.toast', key, locale: 'workspace', store: viewStore, inject: archiveInjected,

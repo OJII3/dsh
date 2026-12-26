@@ -8,7 +8,6 @@
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SettleOverride } from './settle.ts'
 import { reconcileManualOrder, type ArchivedFilter, type SessionRowState } from './tree.ts'
 
 /** Browser-local order account for the hierarchy-free flat Session list. */
@@ -29,10 +28,11 @@ type WorkspaceViewState = {
   sessionOrderByAccount: Record<string, string[]>
   /** Archived-row visibility; omitted in pre-filter v5 snapshots and read as 'default'. */
   archivedFilter?: ArchivedFilter
-  /** Browser-local manual settlement choices; omitted in older v5 snapshots and read as empty. */
-  settleOverrides?: Record<string, SettleOverride>
-  /** Whether the global Settled shelf is expanded; omitted in older v5 snapshots and read as closed. */
-  settledShelfExpanded?: boolean
+  /**
+   * Browser-local automatic-archive suppression: each Session id maps to the latest user-prompt
+   * timestamp it had when unarchived in this browser; omitted in older v5 snapshots.
+   */
+  autoArchiveSuppressions?: Record<string, number>
   /** Whether the one-time flat-default migration ran; omitted in older v5 snapshots. */
   flatDefaultApplied?: boolean
 }
@@ -80,13 +80,11 @@ type WorkspaceViewActions = {
     source: SessionOrderSource,
   ) => void
   setArchivedFilter: (draft: WorkspaceViewState, filter: ArchivedFilter) => void
-  setSettleOverride: (
+  suppressAutoArchive: (draft: WorkspaceViewState, sessionId: string, updatedAt: number) => void
+  pruneAutoArchiveSuppressions: (
     draft: WorkspaceViewState,
-    sessionId: string,
-    state: SettleOverride['state'],
-    activityAt: number,
+    summaries: Readonly<Record<string, { readonly updatedAt: number }>>,
   ) => void
-  setSettledShelfExpanded: (draft: WorkspaceViewState, expanded: boolean) => void
   applyFlatDefault: (draft: WorkspaceViewState) => void
 }
 
@@ -109,8 +107,6 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
       groupExpansion: {},
       sessionOrderByAccount: {},
       archivedFilter: 'default',
-      settleOverrides: {},
-      settledShelfExpanded: false,
       flatDefaultApplied: true,
     }),
     persist: 'dsh.workspace.view.v5',
@@ -162,10 +158,26 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
         }
       },
       setArchivedFilter: (d, filter: ArchivedFilter) => { d.archivedFilter = filter },
-      setSettleOverride: (d, sessionId, state, activityAt) => {
-        d.settleOverrides = { ...d.settleOverrides, [sessionId]: { state, activityAt } }
+      suppressAutoArchive: (d, sessionId, updatedAt) => {
+        d.autoArchiveSuppressions = {
+          ...(d.autoArchiveSuppressions ?? {}),
+          [sessionId]: Math.max(d.autoArchiveSuppressions?.[sessionId] ?? updatedAt, updatedAt),
+        }
       },
-      setSettledShelfExpanded: (d, expanded) => { d.settledShelfExpanded = expanded },
+      pruneAutoArchiveSuppressions: (d, summaries) => {
+        if (d.autoArchiveSuppressions === undefined) return
+        const retained: Record<string, number> = {}
+        let changed = false
+        for (const [sessionId, suppressedAt] of Object.entries(d.autoArchiveSuppressions)) {
+          const updatedAt = summaries[sessionId]?.updatedAt
+          if (updatedAt !== undefined && updatedAt > suppressedAt) {
+            changed = true
+            continue
+          }
+          retained[sessionId] = suppressedAt
+        }
+        if (changed) d.autoArchiveSuppressions = retained
+      },
       applyFlatDefault: (d) => {
         d.groupBy = 'flat'
         d.flatDefaultApplied = true

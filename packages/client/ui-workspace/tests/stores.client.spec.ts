@@ -23,8 +23,6 @@ describe('createWorkspaceViewStore persistence', () => {
       groupExpansion: { alpha: true },
       sessionOrderByAccount: { alpha: ['one'] },
       archivedFilter: 'show',
-      settleOverrides: { one: { state: 'settled', activityAt: 10 } },
-      settledShelfExpanded: true,
     }))
     const store = createWorkspaceViewStore().create()
     expect(store.getSnapshot()).toMatchObject({
@@ -33,8 +31,6 @@ describe('createWorkspaceViewStore persistence', () => {
       groupExpansion: { alpha: true },
       sessionOrderByAccount: { alpha: ['one'] },
       archivedFilter: 'show',
-      settleOverrides: { one: { state: 'settled', activityAt: 10 } },
-      settledShelfExpanded: true,
       flatDefaultApplied: true,
     })
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')).toMatchObject({
@@ -53,5 +49,40 @@ describe('createWorkspaceViewStore persistence', () => {
     }))
     const store = createWorkspaceViewStore().create()
     expect(store.getSnapshot().groupBy).toBe('workspace')
+  })
+
+  it('ignores extra fields from older v5 snapshots', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      groupBy: 'flat',
+      orderBy: 'updated',
+      groupExpansion: {},
+      sessionOrderByAccount: {},
+      archivedFilter: 'default',
+      flatDefaultApplied: true,
+      settleOverrides: { one: { state: 'settled', activityAt: 10 } },
+      settledShelfExpanded: true,
+    }))
+    const store = createWorkspaceViewStore().create()
+    expect(store.getSnapshot()).toMatchObject({
+      groupBy: 'flat',
+      orderBy: 'updated',
+      archivedFilter: 'default',
+      flatDefaultApplied: true,
+    })
+  })
+
+  it('persists browser-local unarchive suppressions and prunes entries after a newer prompt', () => {
+    const store = createWorkspaceViewStore().create()
+    store.actions.suppressAutoArchive('one', 10)
+    store.actions.suppressAutoArchive('two', 20)
+    expect(store.getSnapshot().autoArchiveSuppressions).toEqual({ one: 10, two: 20 })
+    const restored = createWorkspaceViewStore().create()
+    expect(restored.getSnapshot().autoArchiveSuppressions).toEqual({ one: 10, two: 20 })
+    restored.actions.suppressAutoArchive('one', 5)
+    expect(restored.getSnapshot().autoArchiveSuppressions).toEqual({ one: 10, two: 20 })
+    restored.actions.pruneAutoArchiveSuppressions({ one: { updatedAt: 11 } })
+    expect(restored.getSnapshot().autoArchiveSuppressions).toEqual({ two: 20 })
+    restored.actions.pruneAutoArchiveSuppressions({ two: { updatedAt: 20 } })
+    expect(restored.getSnapshot().autoArchiveSuppressions).toEqual({ two: 20 })
   })
 })

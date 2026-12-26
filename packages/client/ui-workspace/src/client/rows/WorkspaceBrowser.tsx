@@ -12,7 +12,7 @@ import {
   AnimatedRows, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
   IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular,
   IconFlatListOutlineRegular, IconFolderCloseRegular, IconProjectAddOutlineRegular,
-  IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular, IconTriangleRightFillRegular,
+  IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular,
   IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
@@ -32,12 +32,6 @@ import {
 import { ProjectRowItem, SessionNodeItem } from './Rows.tsx'
 import { SearchResultItem } from './SearchResultItem.tsx'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
-import {
-  activeSessionNodes, hasActiveOverride, NO_SETTLE_OVERRIDES, SETTLED_SHELF_INITIAL_COUNT,
-  SETTLED_SHELF_PAGE_SIZE, settledSessionNodes, settledShelfLayout, settleSubjectFromNode,
-  nextSettlementAt,
-  type SettleOverride, type SettlePolicy,
-} from '../settle.ts'
 import { WorkspacePickFlow, type WorkspacePickFlowHandle } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
 
@@ -49,20 +43,6 @@ const SEARCH_QUERY_MAX_CODE_UNITS = 500
 const SESSION_WATERMARK_BASE = 5
 /** Highest watermark that attention-bearing Sessions raise automatically; Show more and search reveals may exceed it. */
 const SESSION_WATERMARK_AUTO_MAX = 50
-/** Longest delay a browser timer accepts before a long settle boundary is rescheduled. */
-const MAX_TIMER_DELAY_MS = 2_147_483_647
-
-/** Re-render when the next automatic settlement boundary arrives. */
-function useSettleClock(deadline: number | undefined): void {
-  const [clock, setClock] = useState(0)
-  useEffect(() => {
-    if (deadline === undefined) return
-    const timer = setTimeout(() => {
-      setClock(value => value + 1)
-    }, Math.max(0, Math.min(deadline - Date.now(), MAX_TIMER_DELAY_MS)))
-    return () => { clearTimeout(timer) }
-  }, [deadline, clock])
-}
 
 /** Show the blank row plus the first `watermark` non-blank rows, in list order. */
 function watermarkRows(sessions: readonly SessionNode[], watermark: number): {
@@ -86,19 +66,17 @@ function requiredWatermark(
   sessions: readonly SessionNode[],
   current: SessionId | undefined,
   revealSessionId: SessionId | undefined,
-  settlePolicy: SettlePolicy,
 ): number {
   let index = 0
   let required = 0
   for (const session of sessions) {
     if (session.blank) continue
     index += 1
-    const subject = settleSubjectFromNode(session)
     const attention = index <= SESSION_WATERMARK_AUTO_MAX && (
       session.running || session.runningSubagentCount > 0 || session.pendingInteraction !== undefined
       || session.completed || session.id === current
     )
-    if (attention || session.id === revealSessionId || hasActiveOverride(subject, settlePolicy)) required = index
+    if (attention || session.id === revealSessionId) required = index
   }
   return required
 }
@@ -304,40 +282,6 @@ type SessionTreeProps = Pick<
   revealSessionId?: SessionId | undefined
   /** Acknowledge that the chosen Session row has been revealed. */
   onSessionRevealed: (sessionId: SessionId) => void
-  /** Configured automatic settlement age in days; zero or undefined disables automatic settlement. */
-  settleAfterDays: number | undefined
-  /** Browser-local manual settlement overrides. */
-  settleOverrides: Readonly<Record<string, SettleOverride>>
-  /** Whether the global Settled shelf is expanded. */
-  settledShelfExpanded: boolean
-  /** Toggle the global Settled shelf. */
-  onToggleSettledShelf: () => void
-}
-
-/** Folded-shelf header with its arrow, localized title, and settled count. */
-function SettledShelfHeader({ count, expanded, onToggle, t }: {
-  count: number
-  expanded: boolean
-  onToggle: () => void
-  t: WorkspaceBrowserProps['t']
-}) {
-  return (
-    <button
-      type="button"
-      className={css.settledHeader}
-      data-row-key="settled:header"
-      aria-expanded={expanded}
-      onClick={onToggle}
-    >
-      <span className={css.settledChevron}>
-        <IconTriangleRightFillRegular
-          className={clsx(css.settledArrow, expanded && css.settledArrowOpen)}
-        />
-      </span>
-      <span className={css.settledTitle}>{t('settled.title')}</span>
-      <span className={css.settledCount}>{count}</span>
-    </button>
-  )
 }
 
 /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
@@ -401,19 +345,12 @@ function SessionTree({
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
-  settleAfterDays, settleOverrides, settledShelfExpanded, onToggleSettledShelf,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
   const currentRow = currentRowSessionId(list)
   const current = panelActive ? undefined : currentRow
   const now = Date.now()
-  const settlePolicy: SettlePolicy = {
-    now,
-    settleAfterDays,
-    overrides: settleOverrides,
-    current: currentRow,
-  }
   const revealGroup = revealSessionId === undefined || !workspaceReady
     ? undefined
     : owningGroupKey(workspaces, revealSessionId)
@@ -422,7 +359,6 @@ function SessionTree({
   const [storedWatermarks, setStoredWatermarks] = useState<Readonly<Record<string, number>>>({})
   // Advances on user-driven watermark changes so AnimatedRows settles them; automatic raises animate.
   const [watermarkMotionKey, setWatermarkMotionKey] = useState(0)
-  const [settledLimit, setSettledLimit] = useState(SETTLED_SHELF_INITIAL_COUNT)
   // Transient drag marker state; the selected mode owns the resulting order.
   const [drag, setDrag] = useState<DragState | null>(null)
   const sessionDropCommitted = useRef(false)
@@ -465,25 +401,7 @@ function SessionTree({
     }),
     [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds],
   )
-  const allRows = useMemo(
-    () => deriveFlat(list, sessionMemberIds(list), rowState, statuses),
-    [list, rowState, statuses],
-  )
-  const groups = derivedGroups.map(group => ({
-    ...group,
-    sessions: activeSessionNodes(group.sessions, settlePolicy),
-  }))
-  const settledRows = settledSessionNodes(allRows, settlePolicy)
-  useSettleClock(nextSettlementAt(allRows.map(settleSubjectFromNode), settlePolicy))
-  const showShelf = rowState.archivedFilter !== 'only' && settledRows.length > 0
-  const shelfLayout = settledShelfLayout(settledRows, {
-    expanded: settledShelfExpanded,
-    limit: settledLimit,
-    keep: [currentRow, revealSessionId],
-  })
-  useEffect(() => {
-    if (!settledShelfExpanded) setSettledLimit(SETTLED_SHELF_INITIAL_COUNT)
-  }, [settledShelfExpanded])
+  const groups = derivedGroups
   useEffect(() => {
     for (let key = revealGroup; key !== undefined; key = parents.get(key)) {
       if (groupExpansion[key] === false || (key === revealGroup && groupExpansion[key] !== true)) {
@@ -495,7 +413,6 @@ function SessionTree({
     group.sessions,
     current,
     group.key === revealGroup ? revealSessionId : undefined,
-    settlePolicy,
   ))]))
   const foldedKeys = new Set(groups.filter(group => !group.expanded).map(group => group.key))
   const underFoldedAncestor = (key: string): boolean => {
@@ -570,7 +487,7 @@ function SessionTree({
     && workspaceDrag?.over?.id === rootGroups[0].workspaceId
     && workspaceDrag.over.half === 'before'
 
-  const rowKeys: string[] = groups.length === 0 && !showShelf ? ['empty'] : []
+  const rowKeys: string[] = groups.length === 0 ? ['empty'] : []
   const renderGroup = (group: GroupNode, depth: number): ReactNode => {
     const workspaceId = group.workspaceId
     const children = childrenByParent.get(group.key) ?? []
@@ -750,11 +667,6 @@ function SessionTree({
   }
 
   const groupRows = rootGroups.map(group => renderGroup(group, 0))
-  if (showShelf) {
-    rowKeys.push('settled:header')
-    for (const node of shelfLayout.rows) rowKeys.push(`session:${node.id}`)
-    if (settledShelfExpanded && shelfLayout.hiddenCount > 0) rowKeys.push('settled:more')
-  }
   return (
     <HoverCardGroup className={clsx(css.treeBody, css.wide)}>
       {workspaceDropAtListStart && <span className={css.listTopDropIndicator} aria-hidden="true" />}
@@ -766,48 +678,10 @@ function SessionTree({
         ready={list.phase === 'ready' && workspaceReady && !nativeDragActive}
         resetKey={JSON.stringify([animationResetKey, watermarkMotionKey])}
       >
-        {groups.length === 0 && !showShelf && (
+        {groups.length === 0 && (
           <EmptySessions rowState={rowState} onLeaveArchivedOnly={onLeaveArchivedOnly} t={t} />
         )}
         {groupRows}
-        {showShelf && (
-          <div className={css.settledShelf}>
-            <SettledShelfHeader
-              count={settledRows.length}
-              expanded={settledShelfExpanded}
-              onToggle={onToggleSettledShelf}
-              t={t}
-            />
-            {shelfLayout.rows.map(node => (
-              <SessionNodeItem
-                key={node.id}
-                node={node}
-                currentId={current}
-                now={now}
-                onOpen={open}
-                onRenameRequest={onSessionRenameRequest}
-                renderSlot={renderSlot}
-                renderFactorySlot={renderFactorySlot}
-                useContextMenu={useContextMenu}
-                useContextMenuOpener={useContextMenuOpener}
-                onReveal={node.id === revealSessionId ? revealSession : undefined}
-                home={home}
-                useSessionAccess={useSessionAccess}
-                t={t}
-              />
-            ))}
-            {settledShelfExpanded && shelfLayout.hiddenCount > 0 && (
-              <button
-                type="button"
-                className={css.sessionOverflowButton}
-                data-row-key="settled:more"
-                onClick={() => { setSettledLimit(shelfLayout.rows.length + SETTLED_SHELF_PAGE_SIZE) }}
-              >
-                {t('sessions.expand', { n: shelfLayout.hiddenCount })}
-              </button>
-            )}
-          </div>
-        )}
       </AnimatedRows>
     </HoverCardGroup>
   )
@@ -818,7 +692,6 @@ function FlatList({
   list, sessionIds, workspaces, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
   usePanelInfo, setSessionOrder, workspaceReady, animationResetKey,
   revealSessionId, onSessionRevealed, renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, home, t,
-  settleAfterDays, settleOverrides, settledShelfExpanded, onToggleSettledShelf,
 }: Pick<
   SessionTreeProps,
   | 'useSessionStatus'
@@ -838,10 +711,6 @@ function FlatList({
   | 'onLeaveArchivedOnly'
   | 'home'
   | 't'
-  | 'settleAfterDays'
-  | 'settleOverrides'
-  | 'settledShelfExpanded'
-  | 'onToggleSettledShelf'
 > & {
   list: SessionListState
   sessionIds: readonly SessionId[]
@@ -862,29 +731,11 @@ function FlatList({
   }, [workspaces])
   const now = Date.now()
   const currentRow = currentRowSessionId(list)
-  const settlePolicy: SettlePolicy = {
-    now,
-    settleAfterDays,
-    overrides: settleOverrides,
-    current: currentRow,
-  }
-  useSettleClock(nextSettlementAt(allRows.map(settleSubjectFromNode), settlePolicy))
-  const rows = activeSessionNodes(allRows, settlePolicy)
-  const settledRows = settledSessionNodes(allRows, settlePolicy)
-  const showShelf = rowState.archivedFilter !== 'only' && settledRows.length > 0
-  const [settledLimit, setSettledLimit] = useState(SETTLED_SHELF_INITIAL_COUNT)
-  useEffect(() => {
-    if (!settledShelfExpanded) setSettledLimit(SETTLED_SHELF_INITIAL_COUNT)
-  }, [settledShelfExpanded])
+  const rows = allRows
   const [drag, setDrag] = useState<DragState | null>(null)
   const dropCommitted = useRef(false)
   useNativeDragAcceptance(drag !== null)
   const currentId = panelActive ? undefined : currentRow
-  const shelfLayout = settledShelfLayout(settledRows, {
-    expanded: settledShelfExpanded,
-    limit: settledLimit,
-    keep: [currentRow, revealSessionId],
-  })
   const commitDrag = (activeDrag: DragState, over: NonNullable<DragState['over']>): void => {
     if (dropCommitted.current) return
     dropCommitted.current = true
@@ -892,15 +743,10 @@ function FlatList({
     const nextOrder = sessionDragOrder(sessionIds, rows, activeDrag, over)
     if (nextOrder !== undefined) setSessionOrder(FLAT_SESSION_ORDER_KEY, nextOrder)
   }
-  const showEmpty = rows.length === 0 && !showShelf
+  const showEmpty = rows.length === 0
   const rowKeys: string[] = []
   if (showEmpty) rowKeys.push('empty')
   for (const row of rows) rowKeys.push(`session:${row.id}`)
-  if (showShelf) {
-    rowKeys.push('settled:header')
-    for (const row of shelfLayout.rows) rowKeys.push(`session:${row.id}`)
-    if (settledShelfExpanded && shelfLayout.hiddenCount > 0) rowKeys.push('settled:more')
-  }
   return (
     <HoverCardGroup className={clsx(css.treeBody, css.wide)}>
       <AnimatedRows
@@ -958,45 +804,6 @@ function FlatList({
             />
           )
         })}
-        {showShelf && (
-          <div className={css.settledShelf}>
-            <SettledShelfHeader
-              count={settledRows.length}
-              expanded={settledShelfExpanded}
-              onToggle={onToggleSettledShelf}
-              t={t}
-            />
-            {shelfLayout.rows.map(node => (
-              <SessionNodeItem
-                key={node.id}
-                node={node}
-                currentId={currentId}
-                now={now}
-                onOpen={open}
-                onRenameRequest={onSessionRenameRequest}
-                renderSlot={renderSlot}
-                renderFactorySlot={renderFactorySlot}
-                useContextMenu={useContextMenu}
-                useContextMenuOpener={useContextMenuOpener}
-                onReveal={node.id === revealSessionId ? revealSession : undefined}
-                home={home}
-                project={projectBySessionId.get(node.id) ?? t('group.ungrouped')}
-                useSessionAccess={useSessionAccess}
-                t={t}
-              />
-            ))}
-            {settledShelfExpanded && shelfLayout.hiddenCount > 0 && (
-              <button
-                type="button"
-                className={css.sessionOverflowButton}
-                data-row-key="settled:more"
-                onClick={() => { setSettledLimit(shelfLayout.rows.length + SETTLED_SHELF_PAGE_SIZE) }}
-              >
-                {t('sessions.expand', { n: shelfLayout.hiddenCount })}
-              </button>
-            )}
-          </div>
-        )}
       </AnimatedRows>
     </HoverCardGroup>
   )
@@ -1180,7 +987,6 @@ export function WorkspaceBrowser({
   useHostInfo,
   useSearchRetryMs,
   useSearchRetryMaxMs,
-  useSettleAfterDays,
   useShortcuts,
   useWorkspaceShortcuts,
   requestSearch,
@@ -1227,12 +1033,6 @@ export function WorkspaceBrowser({
   const archivedFilter = useStore(s => s.archivedFilter ?? 'default')
   const groupExpansion = useStore(s => s.groupExpansion)
   const sessionOrderByAccount = useStore(s => s.sessionOrderByAccount)
-  const settleAfterDays = useSettleAfterDays(value => value)
-  const settleOverrides = useStore(s => s.settleOverrides ?? NO_SETTLE_OVERRIDES)
-  const settledShelfExpanded = useStore(s => s.settledShelfExpanded ?? false)
-  const toggleSettledShelf = useCallback((): void => {
-    actions.setSettledShelfExpanded(!settledShelfExpanded)
-  }, [actions, settledShelfExpanded])
   // Archived sessions are not openable: the row stays visible under the
   // filter but a click explains instead of navigating.
   const guardedOpen = useCallback((sessionId: SessionId): void => {
@@ -1595,10 +1395,6 @@ export function WorkspaceBrowser({
         onSessionRevealed={acknowledgeSessionReveal}
         home={home}
         t={t}
-        settleAfterDays={settleAfterDays}
-        settleOverrides={settleOverrides}
-        settledShelfExpanded={settledShelfExpanded}
-        onToggleSettledShelf={toggleSettledShelf}
       />
     )
   } else {
@@ -1631,10 +1427,6 @@ export function WorkspaceBrowser({
         onSessionRevealed={acknowledgeSessionReveal}
         home={home}
         t={t}
-        settleAfterDays={settleAfterDays}
-        settleOverrides={settleOverrides}
-        settledShelfExpanded={settledShelfExpanded}
-        onToggleSettledShelf={toggleSettledShelf}
       />
     )
   }
