@@ -110,7 +110,11 @@ for (const [file, jobIds] of [['release.yml', ['dependencies', 'pack']], ['relea
       describe(jobId, () => {
         const job = release.jobs[jobId]!
         const fallback = (context: Record<string, string | boolean>): string =>
-          jobId === 'pack' && evaluate("github.event_name != 'pull_request'", context) === true ? largeHosted : hosted
+          jobId === 'pack'
+          && evaluate("github.event_name != 'pull_request'", context) === true
+          && evaluate("github.repository == 'deepseek-harness/deepseek-harness'", context) === true
+            ? largeHosted
+            : hosted
         it('routes trusted PRs and master pushes onto the existing Linux pool', () => {
           expect(evaluate(job['runs-on'], trustedPr)).toEqual(selfhosted)
           expect(evaluate(job['runs-on'], trustedPush)).toEqual(selfhosted)

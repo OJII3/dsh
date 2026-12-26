@@ -111,7 +111,7 @@ jobs:
             && github.event.pull_request.head.repo.fork == false
             && github.event.pull_request.user.login != 'dependabot[bot]'))
         && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
-        || github.event_name == 'pull_request' && 'ubuntu-24.04'
+        || (github.event_name == 'pull_request' || github.repository != 'deepseek-harness/deepseek-harness') && 'ubuntu-24.04'
         || 'dsh-ubuntu-24-04-8core' }}
     steps:
       # Complete history: the release scripts read tags.
