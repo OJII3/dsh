@@ -65,6 +65,9 @@
             DSH_CLIENT_COMMIT_HASH = revision;
             DSH_GATE_CONCURRENCY = "2";
             DSH_GATE_FAIL_FAST = "1";
+            # The TypeScript 7 compilers ship prebuilt native binaries whose
+            # dynamic loader is unavailable in the Nix build sandbox.
+            DSH_LEGACY_TYPESCRIPT_COMPILER = "1";
           };
 
           buildPhase = ''
