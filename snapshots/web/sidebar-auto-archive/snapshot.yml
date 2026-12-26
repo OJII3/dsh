@@ -1,5 +1,5 @@
 version: 1
-scenario: sidebar-settled
+scenario: sidebar-auto-archive
 profile: web
 composition: web-default
 recording: authored

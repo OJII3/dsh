@@ -3,7 +3,7 @@
  * Built-in actions use context menus. External React entries keep the Session menu slot.
  * @see [Session row actions](../../README.md#session-row-actions)
  */
-import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconArrowBigUpOutlineRegular, IconBranchOutlineRegular, IconCheckCircleOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SessionMenu } from './session-actions/SessionMenu.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { Context } from '@deepseek-ai/cordis'
@@ -41,10 +41,7 @@ import { EditProjectDialog } from './EditProjectDialog.tsx'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
 import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
-import {
-  NO_SETTLE_OVERRIDES, settleAction, settleSubjectFromSession, type SettleOverrideState,
-} from './settle.ts'
-import { currentRowSessionId, owningGroupKey, owningParentFolder, UNGROUPED_KEY } from './tree.ts'
+import { autoArchiveEligibleNow, startAutoArchive } from './auto-archive.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
 import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
 import { derive } from './session-actions/derived.ts'
@@ -129,6 +126,8 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
 
 /** Dictionary namespace owned by this plugin. */
 const NS = 'workspace'
+/** Shared empty map for browsers that have not suppressed automatic archiving. */
+const NO_UNARCHIVE_SUPPRESSIONS: Readonly<Record<string, number>> = Object.freeze({})
 
 /**
  * Required services (cordis fiber inject). The target slots are declared by
@@ -161,30 +160,6 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const viewHandle = createWorkspaceViewStore()
   const viewInstance = viewHandle.create()
   const viewStore: typeof viewHandle = { ...viewHandle, create: () => viewInstance }
-  const revealOwningGroup = (sessionId: SessionId): void => {
-    const snapshot = viewInstance.getSnapshot()
-    if (snapshot.groupBy === 'flat') return
-    const items = workspaces.list.getSnapshot().items
-    const owner = owningGroupKey(items, sessionId)
-    viewInstance.actions.setGroupExpanded(owner, true)
-    if (snapshot.groupBy !== 'workspace-tree' || owner === UNGROUPED_KEY) return
-    const paths = items.map(workspace => workspace.path)
-    let workspace = items.find(item => item.workspaceId === owner)
-    while (workspace !== undefined) {
-      const parentPath = owningParentFolder(workspace.path, paths)
-      if (parentPath === undefined) break
-      const parent = items.find(item => item.path === parentPath)
-      if (parent === undefined) break
-      viewInstance.actions.setGroupExpanded(parent.workspaceId, true)
-      workspace = parent
-    }
-  }
-  const settleActivityAt = (sessionId: SessionId): number =>
-    sessions.list.getSnapshot().byId[sessionId]?.updatedAt ?? 0
-  const applySettleOverride = (sessionId: SessionId, state: SettleOverrideState): void => {
-    viewInstance.actions.setSettleOverride(sessionId, state, settleActivityAt(sessionId))
-    if (state === 'active') revealOwningGroup(sessionId)
-  }
   const rowToast = createSnapshotStore<RowToastState | null>(null)
   let toastSeq = 0
   const notify = (toast: RowToast): void => { rowToast.set({ ...toast, seq: ++toastSeq }) }
@@ -233,13 +208,6 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const openSession: WorkspaceBrowserInjected['open'] = (sessionId) => {
     uiWorkspace.openSession(sessionId)
   }
-  const settleSession = (sessionId: SessionId): void => {
-    applySettleOverride(sessionId, 'settled')
-    notify({ kind: 'settled', sessionId })
-  }
-  const unsettleSession = (sessionId: SessionId): void => {
-    applySettleOverride(sessionId, 'active')
-  }
   // Registry-global sets as Sets, rebuilt only when the Workspace snapshot changes.
   const pinnedSet = derive(workspaces.list, snapshot => new Set<SessionId>(snapshot.pinnedSessionIds))
   const archivedSet = derive(workspaces.list, snapshot => new Set<SessionId>(snapshot.archivedSessionIds))
@@ -283,14 +251,93 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   ctx.on('workspace/archive-followup-settled', (sessionId) => {
     if (archivedSet.getSnapshot().has(sessionId)) notify({ kind: 'archived', sessionId })
   })
-  const archiveNotice = async (sessionId: SessionId, kind: 'archived' | 'stoppedAndArchived'): Promise<void> => {
+  const archiveNotice = async (
+    sessionId: SessionId,
+    kind: 'archived' | 'stoppedAndArchived',
+    isActive: () => boolean = () => true,
+  ): Promise<void> => {
     let message: ArchiveNotice | undefined
     try {
       message = await ctx.waterfall('workspace/archive-notice', sessionId, () => Promise.resolve(undefined))
     } catch (error) {
-      console.warn('session archive notice unavailable:', error)
+      if (isActive()) console.warn('session archive notice unavailable:', error)
     }
+    if (!isActive()) return
     notify({ kind, sessionId, ...message === undefined ? {} : { message: message.text, tone: message.tone } })
+  }
+  // Automatic archiving reuses the plain archive path and its notice; a Host
+  // refusal because work became active is silent and retried on a later change.
+  const autoArchiveAttempts = new Map<SessionId, Promise<boolean>>()
+  const manualArchiveInFlight = new Map<SessionId, number>()
+  const autoArchiveLifetime = new AbortController()
+  const unarchiveSuppressions = derive(
+    viewInstance,
+    snapshot => snapshot.autoArchiveSuppressions ?? NO_UNARCHIVE_SUPPRESSIONS,
+  )
+  const autoArchiveSources = {
+    sessions: sessions.list,
+    workspaces: workspaces.list,
+    status: ctx.uiSession.sessionStatus,
+    archiveAfterDays: config.archiveAfterDays,
+    unarchiveSuppressions,
+    archiveAccess: (sessionId: SessionId) => ctx.remoteAccess.source('session', sessionId, 'workspace/archiveSession'),
+    archiveSession: (sessionId: SessionId): void => { autoArchiveSession(sessionId) },
+  }
+  const markManualArchive = (sessionId: SessionId): void => {
+    manualArchiveInFlight.set(sessionId, (manualArchiveInFlight.get(sessionId) ?? 0) + 1)
+  }
+  const releaseManualArchive = (sessionId: SessionId): void => {
+    const remaining = (manualArchiveInFlight.get(sessionId) ?? 1) - 1
+    if (remaining > 0) manualArchiveInFlight.set(sessionId, remaining)
+    else manualArchiveInFlight.delete(sessionId)
+  }
+  function autoArchiveSession(sessionId: SessionId): void {
+    if (autoArchiveLifetime.signal.aborted || autoArchiveAttempts.has(sessionId)
+      || (manualArchiveInFlight.get(sessionId) ?? 0) > 0) return
+    if (!autoArchiveEligibleNow(sessionId, autoArchiveSources)) return
+    const attempt = (async (): Promise<boolean> => {
+      try {
+        await uiWorkspace.archiveSession(sessionId)
+        if (!autoArchiveLifetime.signal.aborted) {
+          await archiveNotice(sessionId, 'archived', () => !autoArchiveLifetime.signal.aborted)
+        }
+        return true
+      } catch (reason: unknown) {
+        if (!autoArchiveLifetime.signal.aborted && activeSessionRefusal(reason) === undefined) {
+          console.warn('session auto-archive rejected:', reason)
+        }
+        return false
+      } finally {
+        autoArchiveAttempts.delete(sessionId)
+      }
+    })()
+    autoArchiveAttempts.set(sessionId, attempt)
+  }
+  ctx.effect(() => {
+    const stop = startAutoArchive(autoArchiveSources)
+    return () => {
+      autoArchiveLifetime.abort()
+      stop()
+      autoArchiveAttempts.clear()
+      manualArchiveInFlight.clear()
+    }
+  }, 'ui-workspace: automatic archiving')
+  const archiveSessionManually = (sessionId: SessionId): void => {
+    markManualArchive(sessionId)
+    const pendingAuto = autoArchiveAttempts.get(sessionId)
+    void (async () => {
+      if (pendingAuto !== undefined && await pendingAuto) return
+      await uiWorkspace.archiveSession(sessionId)
+      await archiveNotice(sessionId, 'archived')
+    })().catch((reason: unknown) => {
+      const activity = activeSessionRefusal(reason)
+      if (activity === undefined) {
+        console.warn('session archive rejected:', reason)
+        return
+      }
+      const displayTitle = sessions.list.getSnapshot().byId[sessionId]?.displayTitle ?? sessionId
+      archiveRequest.set({ sessionId, displayTitle, activity })
+    }).finally(() => { releaseManualArchive(sessionId) })
   }
   const archiveInjected = (): ArchiveSessionInjected => ({
     hooks: { archived: archivedSet },
@@ -298,17 +345,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     // needs no confirmation; the notice offers undo and the archived filter.
     // The Host's refusal for running work is the one case that asks first:
     // the confirmation names that work and offers to stop it.
-    archiveSession: (sessionId) => {
-      uiWorkspace.archiveSession(sessionId).then(() => archiveNotice(sessionId, 'archived')).catch((reason: unknown) => {
-        const activity = activeSessionRefusal(reason)
-        if (activity === undefined) {
-          console.warn('session archive rejected:', reason)
-          return
-        }
-        const displayTitle = sessions.list.getSnapshot().byId[sessionId]?.displayTitle ?? sessionId
-        archiveRequest.set({ sessionId, displayTitle, activity })
-      })
-    },
+    archiveSession: archiveSessionManually,
     unarchiveSession,
   })
   installWorkspaceShortcuts(ctx, uiWorkspace, shortcutControls, archiveInjected().archiveSession,
@@ -317,8 +354,15 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     hooks: { archiveRequest },
     settleSessionArchive: () => { archiveRequest.set(null) },
     stopAndArchiveSession: async (sessionId) => {
-      await uiWorkspace.archiveSession(sessionId, { stopActivity: true })
-      await archiveNotice(sessionId, 'stoppedAndArchived')
+      markManualArchive(sessionId)
+      try {
+        const pendingAuto = autoArchiveAttempts.get(sessionId)
+        if (pendingAuto !== undefined && await pendingAuto) return
+        await uiWorkspace.archiveSession(sessionId, { stopActivity: true })
+        await archiveNotice(sessionId, 'stoppedAndArchived')
+      } finally {
+        releaseManualArchive(sessionId)
+      }
     },
   })
   const forkInjected = (): ForkSessionInjected => ({
@@ -346,7 +390,6 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const toastActions = {
     undoArchive: unarchiveSession,
     showArchived: () => { viewInstance.actions.setArchivedFilter('show') },
-    undoSettle: unsettleSession,
     openForkSource: (sessionId: SessionId) => {
       if (workspaces.list.getSnapshot().archivedSessionIds.includes(sessionId)) {
         notify({ kind: 'archivedNotOpenable' })
@@ -388,7 +431,6 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       'workspace.archive': IconArchiveOutlineRegular, 'workspace.unarchive': IconUnarchiveOutlineRegular,
       'workspace.fork': IconBranchOutlineRegular, 'workspace.copy': IconCopyOutlineRegular,
       'workspace.markRead': IconMailReadOutlineRegular, 'workspace.markUnread': IconMailUnreadOutlineRegular,
-      'workspace.settle': IconCheckCircleOutlineRegular, 'workspace.unsettle': IconArrowBigUpOutlineRegular,
     })) yield ctx.slots.register({ name: 'contextMenu.icon', key }, Icon)
   })
   ctx.effect(() => ctx.contextMenus.register({
@@ -456,8 +498,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     hooks: { workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
       headerActionCount,
       searchRetryMs: config.searchRetryMs, searchRetryMaxMs: config.searchRetryMaxMs,
-      workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
-      settleAfterDays: config.settleAfterDays },
+      workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
   })
   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
     createWorkspace: input => workspaces.create(input),
@@ -492,37 +533,6 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     ...pinInjected(), ...archiveInjected(), ...renameInjected(), ...forkInjected(), ...sessionIdInjected(),
     markSession,
   })
-  // Settlement is browser-local: resolve it live from the list, status, registry,
-  // viewing store, and Config, and keep the contribution while this plugin lives.
-  ctx.effect(() => ctx.contextMenus.register({
-    id: 'session.settle', target: 'session', order: 350,
-    observe: () => [
-      sessions.list, ctx.locale, workspaces.list, ctx.uiSession.sessionStatus, viewInstance, config.settleAfterDays,
-    ],
-    resolve: ({ sessionId }) => {
-      const list = sessions.list.getSnapshot()
-      const summary = list.byId[sessionId]
-      if (summary === undefined) return []
-      const snapshot = workspaces.list.getSnapshot()
-      const action = settleAction(settleSubjectFromSession(
-        summary, list, ctx.uiSession.sessionStatus.getSnapshot(),
-        { pinnedSessionIds: snapshot.pinnedSessionIds, archivedSessionIds: snapshot.archivedSessionIds },
-      ), {
-        now: Date.now(),
-        settleAfterDays: config.settleAfterDays.get(),
-        overrides: viewInstance.getSnapshot().settleOverrides ?? NO_SETTLE_OVERRIDES,
-        current: currentRowSessionId(list),
-      })
-      if (action === undefined) return []
-      const settling = action === 'settle'
-      return [{
-        id: 'settle',
-        label: ctx.locale.bind(NS)(settling ? 'menu.settleSession' : 'menu.unsettleSession'),
-        icon: { key: settling ? 'workspace.settle' : 'workspace.unsettle' },
-        run: () => { (settling ? settleSession : unsettleSession)(sessionId) },
-      }]
-    },
-  }), 'ui-workspace: settle menu')
   ctx.slots.inject('sidebar.workspaces.session.row.action', function* () {
     yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'archive', order: 100, locale: NS, inject: archiveInjected }, ArchiveSessionRowButton)
     yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'pin', order: 200, locale: NS, inject: pinInjected }, PinSessionRowButton)

@@ -1,9 +1,0 @@
-- tree "Sessions":
-  - treeitem "New Session {{workspace}}" [selected]
-  - treeitem "Recent conversation {{workspace}} Session actions for Recent conversation":
-    - text: Recent conversation {{workspace}}
-    - button "Session actions for Recent conversation"
-  - button "Settled 1" [expanded]
-  - treeitem "Old conversation {{workspace}} Session actions for Old conversation":
-    - text: Old conversation {{workspace}}
-    - button "Session actions for Old conversation"

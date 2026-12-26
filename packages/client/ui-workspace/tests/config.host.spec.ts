@@ -11,14 +11,14 @@ describe('ui-workspace host', () => {
     expect(() => Config({ recentViewLimit: 1.5 })).toThrow()
   })
 
-  it('settles after seven quiet days by default and accepts zero to ninety days', () => {
-    expect(Config({}).settleAfterDays?.get()).toBe(7)
-    expect(Config({ recentViewLimit: 3 }).settleAfterDays?.get()).toBe(7)
-    expect(Config({ settleAfterDays: 0 }).settleAfterDays?.get()).toBe(0)
-    expect(Config({ settleAfterDays: 1 }).settleAfterDays?.get()).toBe(1)
-    expect(Config({ settleAfterDays: 90 }).settleAfterDays?.get()).toBe(90)
-    expect(() => Config({ settleAfterDays: 91 })).toThrow()
-    expect(() => Config({ settleAfterDays: 1.5 })).toThrow()
+  it('archives after seven quiet days by default and accepts zero to ninety days', () => {
+    expect(Config({}).archiveAfterDays?.get()).toBe(7)
+    expect(Config({ recentViewLimit: 3 }).archiveAfterDays?.get()).toBe(7)
+    expect(Config({ archiveAfterDays: 0 }).archiveAfterDays?.get()).toBe(0)
+    expect(Config({ archiveAfterDays: 1 }).archiveAfterDays?.get()).toBe(1)
+    expect(Config({ archiveAfterDays: 90 }).archiveAfterDays?.get()).toBe(90)
+    expect(() => Config({ archiveAfterDays: 91 })).toThrow()
+    expect(() => Config({ archiveAfterDays: 1.5 })).toThrow()
   })
 
   it('loads as an inert Loader entry that only declares its synced Config', async () => {

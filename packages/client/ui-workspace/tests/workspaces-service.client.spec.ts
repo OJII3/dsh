@@ -1911,6 +1911,29 @@ describe('UiWorkspaceService', () => {
     expect(b.workspaces.unarchiveCalls).toEqual([idle, idle])
   })
 
+  it('records unarchive suppression before the Host call and prunes it after a newer prompt', async () => {
+    const updatedAt = 1_000
+    const b = bench({
+      sessions: sessionState([summary('idle', { updatedAt })]),
+      workspaces: workspaceState([], [sid('idle')]),
+    })
+    let suppressedBeforeRpc: number | undefined
+    b.workspaces.onUnarchive = async (sessionId) => {
+      suppressedBeforeRpc = b.view.getSnapshot().autoArchiveSuppressions?.[sessionId]
+      b.workspaces.list.update(state => ({
+        ...state,
+        archivedSessionIds: state.archivedSessionIds.filter(id => id !== sessionId),
+      }))
+    }
+
+    await b.uiWorkspace.unarchiveSession(sid('idle'))
+
+    expect(suppressedBeforeRpc).toBe(updatedAt)
+    expect(b.view.getSnapshot().autoArchiveSuppressions).toEqual({ idle: updatedAt })
+    b.sessions.list.set(sessionState([summary('idle', { updatedAt: updatedAt + 1 })]))
+    expect(b.view.getSnapshot().autoArchiveSuppressions).toEqual({})
+  })
+
   it('passes directory operations to the Host and preserves structured browse failures', async () => {
     const b = bench()
     b.directoryPicker.onPick = () => Promise.resolve({ ok: true, value: '/w/alpha' })

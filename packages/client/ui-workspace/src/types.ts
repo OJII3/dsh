@@ -10,8 +10,8 @@ export interface WorkspaceNavigationConfig {
   /** Longest pause in milliseconds between repeated searches while the Host reports an incomplete result. */
   searchRetryMaxMs: Volatile<number>
   /**
-   * Days since a Session's latest user prompt after which a quiet Session settles into the folded shelf.
-   * Zero disables automatic settlement; manual settle actions remain available.
+   * Days since a Session's latest user prompt after which a quiet Session is archived automatically.
+   * Zero disables automatic archiving.
    */
-  settleAfterDays: Volatile<number>
+  archiveAfterDays: Volatile<number>
 }

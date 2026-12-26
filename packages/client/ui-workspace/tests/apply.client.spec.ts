@@ -10,7 +10,6 @@ import type {
   EnvironmentId, EnvironmentView, IWorkspaces, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { HostObservable, PropsRenderSlots, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ShortcutCommand } from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -138,6 +137,7 @@ async function bench(access: 'fake' | 'static' = 'fake') {
   const fork = vi.fn<ISessions['fork']>(async () => sid('forked'))
   const pinSession = vi.fn(async () => undefined)
   const unpinSession = vi.fn(async () => undefined)
+  const archiveSession = vi.fn(async () => undefined)
   // The Host snapshots the injected hooks derive from and a pin's order write
   // reads at completion; a test replaces them whole, so an unchanged snapshot
   // keeps its identity between reads.
@@ -160,7 +160,7 @@ async function bench(access: 'fake' | 'static' = 'fake') {
     rename,
     delete: vi.fn(async () => undefined),
     insertBefore: vi.fn(async () => undefined),
-    archiveSession: vi.fn(async () => undefined),
+    archiveSession,
     unarchiveSession: vi.fn(async () => undefined),
     archiveAllSessions: vi.fn(async (): Promise<readonly SessionId[]> => []),
     pinSession,
@@ -196,7 +196,7 @@ async function bench(access: 'fake' | 'static' = 'fake') {
     ctx, slots: ctx.get('slots') as SlotRegistry, locale, create, rename, updateEnvironment, checkResources, createSession, commands, accessSource,
     whenResourceAccess, stopGuard, status,
     retain, using, selectPanel, searchStream, renameSession, binding, fork, pickDirectory, pinSession, unpinSession,
-    workspacesSubscribe, initializeDefault, history, scope, sessionOf,
+    archiveSession, workspacesSubscribe, initializeDefault, history, scope, sessionOf,
     setWorkspaces: (snapshot: WorkspaceSnapshot): void => { workspaceSnapshot = snapshot },
     setSessions: (snapshot: SessionListState): void => { sessionSnapshot = snapshot },
     setEnvironments: (snapshot: readonly EnvironmentView[]): void => { environmentSnapshot = snapshot },
@@ -251,11 +251,6 @@ function sessionMenuActions(ctx: Context) {
     copySessionId: async (sessionId: SessionId) => { select('session.id/copy', sessionId); await settled() },
     toggleRead: (sessionId: SessionId) => { select('session.read-state/mark', sessionId) },
   }
-}
-
-/** Resolve one Session menu occurrence for the live state of the bench. */
-function resolveSessionMenu(ctx: Context, sessionId: SessionId) {
-  return ctx.contextMenus.resolve({ kind: 'session', value: { sessionId, displayTitle: String(sessionId) } })
 }
 
 /** The viewing-store instance the browser's declared handle hands the renderer. */
@@ -379,7 +374,7 @@ describe('ui-workspace apply', () => {
     expect(b.slots.entries('workspace.toast').map(row => row.options.key)).toEqual([
       'readingFailed',
       'sessionIdCopied', 'sessionIdCopyFailed', 'pinFailed', 'unpinFailed', 'archivedNotOpenable',
-      'defaultWorkspaceFailed', 'shortcutForkFailed', 'createFailed', 'forkRequiresOpen', 'settled', 'archived', 'stoppedAndArchived',
+      'defaultWorkspaceFailed', 'shortcutForkFailed', 'createFailed', 'forkRequiresOpen', 'archived', 'stoppedAndArchived',
       'workspaceSessionsArchived', 'workspaceSessionsActive', 'workspaceSessionsArchiveFailed',
     ])
     for (const registration of b.slots.entries('workspace.toast')) {
@@ -1372,121 +1367,281 @@ describe('Edit workspace wiring', () => {
   })
 })
 
-describe('Settled session actions', () => {
-  it('offers live settle and unsettle actions, raises the settled notice, and undoes it', async () => {
+const DAY_MS = 86_400_000
+
+/** A Session summary whose latest user prompt is `daysAgo` days before now. */
+const quietSummary = (id: string, daysAgo: number): SessionSummary =>
+  summary(id, Date.now() - daysAgo * DAY_MS)
+
+describe('automatic archiving', () => {
+  it('archives a quiet Session through the plain archive path and raises the archived notice', async () => {
     const b = await bench()
     onTestFinished(() => b.ctx.fiber.dispose())
-    b.setSessions(sessionState([
-      { ...summary('one', 1), displayTitle: 'One' },
-      { ...summary('current', 1), retainedBy: { mainView: 1 } },
-    ]))
-    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, settleAfterDays: 7 })).await()
-    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
-    expect(browser.hooks.settleAfterDays.getSnapshot()).toBe(7)
-    expect(b.slots.entries('contextMenu.icon').map(row => row.options.key))
-      .toEqual(expect.arrayContaining(['workspace.settle', 'workspace.unsettle']))
-    const view = viewInstance(b.slots)
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
     const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
-    const item = (menu: ReturnType<typeof resolveSessionMenu>) =>
-      menu.source.getSnapshot().find(row => row.id === 'session.settle/settle')
-
-    // The selected Session is never settled automatically, even when it is old.
-    expect(item(resolveSessionMenu(b.ctx, sid('current')))).toMatchObject({ label: '收起会话', icon: { key: 'workspace.settle' } })
-
-    let menu = resolveSessionMenu(b.ctx, sid('one'))
-    expect(item(menu)).toMatchObject({ label: '恢复会话', icon: { key: 'workspace.unsettle' } })
-    const ids = menu.source.getSnapshot().map(row => row.id)
-    expect(ids.indexOf('session.fork/fork')).toBeLessThan(ids.indexOf('session.settle/settle'))
-    expect(ids.indexOf('session.settle/settle')).toBeLessThan(ids.indexOf('session.id/copy'))
-    menu.select('session.settle/settle')
-    expect(view.getSnapshot().settleOverrides?.one).toMatchObject({ state: 'active' })
-    expect(toast.hooks.toast.getSnapshot()).toBeNull()
-
-    menu = resolveSessionMenu(b.ctx, sid('one'))
-    expect(item(menu)).toMatchObject({ label: '收起会话', icon: { key: 'workspace.settle' } })
-    // The open menu follows the viewing store without being reopened.
-    view.actions.setSettleOverride('one', 'settled', 1)
-    await vi.waitFor(() => { expect(item(menu)).toMatchObject({ label: '恢复会话' }) })
-    view.actions.setSettleOverride('one', 'active', 1)
-    await vi.waitFor(() => { expect(item(menu)).toMatchObject({ label: '收起会话' }) })
-    menu.select('session.settle/settle')
-    expect(view.getSnapshot().settleOverrides?.one).toMatchObject({ state: 'settled' })
-    expect(toast.hooks.toast.getSnapshot()).toEqual({ kind: 'settled', sessionId: 'one', seq: 1 })
-
-    const settledToast = b.slots.entries('workspace.toast').find(row => row.options.key === 'settled')!
-    const display = (faceOf(settledToast) as ToastDisplayInjected<'settled'>).display(
-      { kind: 'settled', sessionId: sid('one'), seq: 1 }, b.locale.bind('workspace'), toast.dismissToast,
-    )
-    expect(display).toMatchObject({ text: '会话已收起', tone: 'success', holdMs: 6000 })
-    expect(display.actions).toHaveLength(1)
-    expect(display.actions![0]!.label).toBe('撤销')
-    display.actions![0]!.onClick()
-    expect(view.getSnapshot().settleOverrides?.one).toMatchObject({ state: 'active' })
-    expect(toast.hooks.toast.getSnapshot()).toBeNull()
+    await vi.waitFor(() => {
+      expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old' })
+    })
+    expect(b.archiveSession).toHaveBeenCalledExactlyOnceWith('old', {})
   })
 
-  it('hides the settle action for blocked Sessions and disables automatic settlement with a zero Config', async () => {
+  it('does not archive while archiveAfterDays is zero', async () => {
     const b = await bench()
     onTestFinished(() => b.ctx.fiber.dispose())
-    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, settleAfterDays: 0 })).await()
-    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
-    expect(browser.hooks.settleAfterDays.getSnapshot()).toBe(0)
-    const settleItem = (sessionId: SessionId) =>
-      resolveSessionMenu(b.ctx, sessionId).source.getSnapshot().find(row => row.id === 'session.settle/settle')
-
-    // With automatic settlement disabled, an old Session still offers the manual action.
-    b.setSessions(sessionState([summary('old', 1)]))
-    expect(settleItem(sid('old'))).toMatchObject({ label: '收起会话' })
-    expect(settleItem(sid('missing'))).toBeUndefined()
-
-    b.setSessions(sessionState([{ ...summary('blank', 1), blank: true }]))
-    expect(settleItem(sid('blank'))).toBeUndefined()
-    b.setSessions(sessionState([{ ...summary('running', 1), running: true }]))
-    expect(settleItem(sid('running'))).toBeUndefined()
-
-    b.setSessions(sessionState([summary('pinned', 1)]))
-    b.setWorkspaces(workspaceState([workspace('alpha', ['pinned'])], [], [sid('pinned')]))
-    expect(settleItem(sid('pinned'))).toBeUndefined()
-    b.setSessions(sessionState([summary('archived', 1)]))
-    b.setWorkspaces(workspaceState([workspace('alpha', ['archived'])], [sid('archived')]))
-    expect(settleItem(sid('archived'))).toBeUndefined()
-
-    b.setSessions(sessionState([summary('pending', 1)]))
-    b.setWorkspaces(workspaceState([]))
-    b.status.table.set(new Map([[sid('pending'), {
-      running: false,
-      pendingInteraction: { key: 'approval:1', kind: 'approval', sessionId: sid('pending') } as SessionPendingInteraction,
-      completionUnread: false,
-      completionFailed: false,
-    }]]))
-    expect(settleItem(sid('pending'))).toBeUndefined()
-
-    // An unread completion is not a hard blocker: the user may still settle it manually.
-    b.status.table.set(new Map([[sid('done'), {
-      running: false, pendingInteraction: undefined, completionUnread: true, completionFailed: false,
-    }]]))
-    b.setSessions(sessionState([summary('done', 1)]))
-    expect(settleItem(sid('done'))).toMatchObject({ label: '收起会话' })
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 0 })).await()
+    await settled()
+    expect(b.archiveSession).not.toHaveBeenCalled()
   })
 
-  it('expands the owning Workspace and its ancestors when a settled Session is restored', async () => {
+  it('archives a Session when its quiet period passes without a reload', async () => {
+    vi.useFakeTimers()
+    const b = await bench()
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+      const now = Date.now()
+      b.setSessions(sessionState([summary('waiting', now - 7 * DAY_MS + 60_000)]))
+      b.setWorkspaces(workspaceState([workspace('alpha', ['waiting'])]))
+      declare(b.slots, 'shell.overlay')
+      await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+      expect(b.archiveSession).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(b.archiveSession).toHaveBeenCalledExactlyOnceWith('waiting', {})
+    } finally {
+      await b.ctx.fiber.dispose()
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps one automatic archive attempt in flight per Session', async () => {
     const b = await bench()
     onTestFinished(() => b.ctx.fiber.dispose())
+    let release: () => void = () => {}
+    b.archiveSession.mockImplementationOnce(() => new Promise<undefined>((resolve) => {
+      release = () => { resolve(undefined) }
+    }))
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+    b.status.table.set(new Map([[sid('other'), {
+      running: false, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
+    }]]))
+    await settled()
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+    release()
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+    await vi.waitFor(() => {
+      expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old' })
+    })
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips an active-work refusal silently, shows no dialog, and retries on a later change', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    const refusal = Object.assign(new Error('workspace session archive failed: workspace/session-active: active'), {
+      name: 'WorkspaceArchiveError',
+      rpcError: new RemoteError('workspace/session-active', 'active', {
+        sessionId: sid('old'), activity: [{ kind: 'turn' as const }],
+      }),
+    })
+    b.archiveSession.mockRejectedValueOnce(refusal)
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await settled()
+      expect(b.archiveSession).toHaveBeenCalledTimes(1)
+      expect(warn).not.toHaveBeenCalled()
+      const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+      expect(toast.hooks.toast.getSnapshot()).toBeNull()
+      const confirm = faceOf(entry(b.slots, 'shell.overlay', 'workspace.session-archive')) as SessionArchiveConfirmInjected
+      expect(confirm.hooks.archiveRequest.getSnapshot()).toBeNull()
+
+      b.archiveSession.mockResolvedValueOnce(undefined)
+      b.status.table.set(new Map())
+      await vi.waitFor(() => { expect(b.archiveSession).toHaveBeenCalledTimes(2) })
+      await vi.waitFor(() => {
+        expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old' })
+      })
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('does not re-archive a Session the user unarchived until a newer prompt arrives', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    const oldUpdatedAt = Date.now() - 8 * DAY_MS
+    b.setSessions(sessionState([summary('old', oldUpdatedAt)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])], [sid('old')]))
     declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, settleAfterDays: 7 })).await()
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    const archive = faceOf(entry(b.slots, ROW_ACTION, 'archive')) as ArchiveSessionInjected
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
     const view = viewInstance(b.slots)
-    view.actions.setGroupBy('workspace-tree')
-    view.actions.setGroupExpanded('root', false)
-    view.actions.setGroupExpanded('child', false)
-    b.setWorkspaces(workspaceState([
-      { ...workspace('root', []), path: '/projects/root' },
-      { ...workspace('child', ['old']), path: '/projects/root/child' },
-    ]))
-    b.setSessions(sessionState([summary('old', 1)]))
+    await settled()
+    expect(b.archiveSession).not.toHaveBeenCalled()
 
-    resolveSessionMenu(b.ctx, sid('old')).select('session.settle/settle')
-    expect(view.getSnapshot().groupExpansion).toMatchObject({ root: true, child: true })
+    archive.unarchiveSession(sid('old'))
+    expect(view.getSnapshot().autoArchiveSuppressions?.old).toBe(oldUpdatedAt)
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    b.status.table.set(new Map())
+    await settled()
+    expect(b.archiveSession).not.toHaveBeenCalled()
+
+    b.setSessions(sessionState([summary('old', oldUpdatedAt + 1)]))
+    b.status.table.set(new Map([[sid('other'), {
+      running: false, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
+    }]]))
+    await vi.waitFor(() => { expect(b.archiveSession).toHaveBeenCalledExactlyOnceWith('old', {}) })
+    await vi.waitFor(() => {
+      expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old' })
+    })
+  })
+
+  it('skips automatic archiving without workspace/archiveSession access and starts when access arrives', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    const allowArchive = createSnapshotStore(false)
+    b.accessSource.mockImplementation((_kind, _id, action) =>
+      action === 'workspace/archiveSession' ? allowArchive : ALLOWED)
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'shell.overlay')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+      await settled()
+      expect(b.archiveSession).not.toHaveBeenCalled()
+      expect(warn).not.toHaveBeenCalled()
+      const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+      expect(toast.hooks.toast.getSnapshot()).toBeNull()
+
+      allowArchive.set(true)
+      await vi.waitFor(() => { expect(b.archiveSession).toHaveBeenCalledExactlyOnceWith('old', {}) })
+      await vi.waitFor(() => {
+        expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old' })
+      })
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('shares one Host call and notice with a manual archive started during automatic archiving', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    let release: () => void = () => {}
+    b.archiveSession.mockImplementationOnce(() => new Promise<undefined>((resolve) => {
+      release = () => { resolve(undefined) }
+    }))
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    const archive = faceOf(entry(b.slots, ROW_ACTION, 'archive')) as ArchiveSessionInjected
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+
+    archive.archiveSession(sid('old'))
+    await settled()
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+    release()
+    await vi.waitFor(() => {
+      expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old', seq: 1 })
+    })
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+    expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old', seq: 1 })
+  })
+
+  it('defers automatic archiving while a manual archive is in flight', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    let release: () => void = () => {}
+    b.archiveSession.mockImplementationOnce(() => new Promise<undefined>((resolve) => {
+      release = () => { resolve(undefined) }
+    }))
+    const now = Date.now()
+    b.setSessions(sessionState([summary('old', now - 6 * DAY_MS)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    expect(b.archiveSession).not.toHaveBeenCalled()
+    const archive = faceOf(entry(b.slots, ROW_ACTION, 'archive')) as ArchiveSessionInjected
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+
+    archive.archiveSession(sid('old'))
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+    b.setSessions(sessionState([summary('old', now - 8 * DAY_MS)]))
+    b.status.table.set(new Map())
+    await settled()
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+
+    release()
+    await vi.waitFor(() => {
+      expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old' })
+    })
+    expect(b.archiveSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('suppresses the automatic archive notice when disposed during the Host call', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    let release: () => void = () => {}
+    b.archiveSession.mockImplementationOnce(() => new Promise<undefined>((resolve) => {
+      release = () => { resolve(undefined) }
+    }))
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'shell.overlay')
+    const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 }))
+    await fiber.await()
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(b.archiveSession).toHaveBeenCalledOnce()
+      await fiber.dispose()
+      release()
+      await settled()
+      expect(toast.hooks.toast.getSnapshot()).toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('suppresses automatic archive diagnostics when disposed during a failing Host call', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    let reject: (reason: unknown) => void = () => {}
+    b.archiveSession.mockImplementationOnce(() => new Promise<undefined>((_resolve, rejectCall) => {
+      reject = rejectCall
+    }))
+    b.setSessions(sessionState([quietSummary('old', 8)]))
+    b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
+    declare(b.slots, 'shell.overlay')
+    const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 }))
+    await fiber.await()
+    const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(b.archiveSession).toHaveBeenCalledOnce()
+      await fiber.dispose()
+      reject(new Error('wire down'))
+      await settled()
+      expect(toast.hooks.toast.getSnapshot()).toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

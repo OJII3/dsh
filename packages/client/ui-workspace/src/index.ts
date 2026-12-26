@@ -15,7 +15,7 @@ export const Config = z.object({
   recentViewLimit: z.natural().default(10).volatile(),
   searchRetryMs: z.natural().min(100).max(60_000).default(2_000).volatile(),
   searchRetryMaxMs: z.natural().min(100).max(300_000).default(30_000).volatile(),
-  settleAfterDays: z.natural().max(90).default(7).volatile(),
+  archiveAfterDays: z.natural().max(90).default(7).volatile(),
 })
 
 /** Register the browser plugin without Host behavior. */
