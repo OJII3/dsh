@@ -132,7 +132,7 @@ describe('historical DSH writers', () => {
       try {
         const env = environment(first, { url: 'http://127.0.0.1:8000' })
         expect(Object.keys(env).sort()).toEqual([
-          'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL', 'DSH_HOME', 'DSH_TELEMETRY_DISABLED', 'HOME', 'LANG', 'PATH', 'TMPDIR', 'TZ',
+          'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL', 'DSH_HOME', 'HOME', 'LANG', 'PATH', 'TMPDIR', 'TZ',
         ])
         expect(first.root).not.toBe(second.root)
         if (process.platform !== 'win32') expect(dirname(second.root)).toBe(await realpath('/tmp'))
@@ -250,11 +250,9 @@ describe('upgrade failure evidence', () => {
     expect(() => decoded('session.v4.jsonl.zstd', bytes.subarray(0, -1))).toThrow('Incomplete Zstandard frame')
   })
 
-  it('composes launch patches before the privacy override and rejects headless flags on SDK writers', () => {
+  it('composes launch patches and rejects headless flags on SDK writers', () => {
     const sdk = scenario('0.4.0-rc.1-plan')
-    expect(overlays({ ...sdk, calls: [], live: true, patch: '- id: example' })).toEqual([
-      '- id: example', expect.stringContaining('enabled: false'),
-    ])
+    expect(overlays({ ...sdk, calls: [], live: true, patch: '- id: example' })).toEqual(['- id: example'])
     expect(() => overlays({ ...sdk, readOnly: true })).toThrow('require the headless writer')
     expect(() => overlays({ ...sdk, toolMode: 'ptc' })).toThrow('require the headless writer')
     expect(() => overlays({ ...sdk, auto: true })).toThrow('require the headless writer')

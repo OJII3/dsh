@@ -132,7 +132,7 @@ export const mechanisms: Scenario[] = [
       { id: 'workspace-changes', name: '@deepseek-ai/dsh-workspace-changes' },
       { id: 'message-feedback', name: '@deepseek-ai/dsh-message-feedback', config: { maxNoteBytes: 8192 } },
       { id: 'review', name: fileURLToPath(new URL('./feedback-fixture.mjs', import.meta.url)) },
-    ] }, { id: 'session-log-deepseek', config: { enabled: false } }]),
+    ] }]),
     expected: { 'note.txt': 'Verified reef survey\nArea: south\n' },
     events: ['workspace/changes', 'environment/change', 'feedback/record', 'feedback/message-put',
       'feedback/message-delete', 'action-cards/decision'],

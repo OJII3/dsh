@@ -16,7 +16,7 @@ import { inspectLog, loadCase, putFiles, readFiles, recordedCode, type Log } fro
 import { startIfScripted, type Call, type Request } from './model.ts'
 import { failAfter } from './process.ts'
 import { projectCodePattern } from './scenarios.ts'
-import { disableSessionUpload, environment, type LiveModel, type Model, turn, workspace } from './workspace.ts'
+import { environment, type LiveModel, type Model, turn, workspace } from './workspace.ts'
 
 type Project = Awaited<ReturnType<typeof workspace>>
 type Fixture = Awaited<ReturnType<typeof loadCase>>
@@ -151,7 +151,7 @@ export async function copyFixture(paths: Project, fixture: Fixture) {
   await putFiles(paths.root, fixture.files)
   const patch = join(paths.root, 'privacy.yml')
   const auto = fixture.scenario.auto ? '- insert:\n    - id: auto-review\n      name: "@deepseek-ai/dsh-experimental-auto-review"\n' : ''
-  await writeFile(patch, auto + disableSessionUpload)
+  await writeFile(patch, auto || '[]\n')
   const change = fixture.root.events.findLast(row => row.type === 'workspace-root/change')
   if (!change) return { patch, cwd: paths.project }
   const { cwd, host } = z.object({ cwd: z.string(), host: z.unknown().optional() }).parse(change.data)

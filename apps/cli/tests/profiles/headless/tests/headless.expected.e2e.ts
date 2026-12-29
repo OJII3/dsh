@@ -705,7 +705,7 @@ describe('headless stream-json snapshots', () => {
         ],
         env: {
           DEEPSEEK_API_KEY: 'headless-auto-test', DEEPSEEK_BASE_URL: server.url,
-          DSH_AUTO_REVIEW_TEST_MODE: mode, DSH_TELEMETRY_DISABLED: '1',
+          DSH_AUTO_REVIEW_TEST_MODE: mode,
         },
       })
       const stream = parseJsonl(result.stdout)

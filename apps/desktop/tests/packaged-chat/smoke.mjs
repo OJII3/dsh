@@ -137,7 +137,7 @@ async function main() {
     const home = join(directory, 'home')
     await mkdir(home)
     await writeFile(join(home, '.env'), `DEEPSEEK_BASE_URL=${mock.baseURL}\nDEEPSEEK_API_KEY=${key}\n`)
-    const env = { ...process.env, DSH_HOME: home, DEEPSEEK_BASE_URL: mock.baseURL, DEEPSEEK_API_KEY: key, DSH_TELEMETRY_DISABLED: '1' }
+    const env = { ...process.env, DSH_HOME: home, DEEPSEEK_BASE_URL: mock.baseURL, DEEPSEEK_API_KEY: key }
     if (process.platform === 'linux') env.TMPDIR = directory
     stage('launch application')
     let browser

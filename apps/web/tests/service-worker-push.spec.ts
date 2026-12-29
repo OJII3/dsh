@@ -1,6 +1,7 @@
 /** Service Worker push handling: payload parsing, foreground-session handshake, and subscription changes. */
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const SOURCE = fileURLToPath(new URL('../src/service-worker.js', import.meta.url))
@@ -47,9 +48,13 @@ function worker(windows: FakeWindow[] = []) {
 async function load() {
   const source = await readFile(SOURCE, 'utf8')
   return (self: unknown) => {
-    const run = new Function('self', 'URL', 'console', source) as (self: unknown, url: typeof URL, logger: typeof console) => void
-    run(self, URL, console)
+    runInNewContext(source, { self, URL, console, setTimeout, clearTimeout, MessageChannel })
   }
+}
+
+async function startWorker(fake: ReturnType<typeof worker>): Promise<void> {
+  const run = await load()
+  run(fake.self)
 }
 
 async function dispatchPush(fake: ReturnType<typeof worker>, payload: unknown) {
@@ -66,7 +71,7 @@ async function dispatchPush(fake: ReturnType<typeof worker>, payload: unknown) {
 
 function answeringWindow(response: unknown): FakeWindow {
   return {
-    url: `${SCOPE}`,
+    url: SCOPE,
     visibilityState: 'visible',
     focused: true,
     postMessage: (message, transfer) => {
@@ -86,7 +91,7 @@ afterEach(() => {
 describe('service worker push handler', () => {
   it('shows a localized notification when no window is visible', async () => {
     const fake = worker()
-    await (await load())(fake.self)
+    await startWorker(fake)
     await dispatchPush(fake, {
       version: 1,
       sessionId: 'session-1',
@@ -104,18 +109,18 @@ describe('service worker push handler', () => {
   })
 
   it('shows when no focused visible window can answer', async () => {
-    const hidden = worker([{ url: `${SCOPE}`, visibilityState: 'hidden', focused: true }])
-    await (await load())(hidden.self)
+    const hidden = worker([{ url: SCOPE, visibilityState: 'hidden', focused: true }])
+    await startWorker(hidden)
     await dispatchPush(hidden, { sessionId: 'session-1', title: 'Title', body: 'Body' })
     expect(hidden.showNotification).toHaveBeenCalledOnce()
 
-    const unfocused = worker([{ url: `${SCOPE}`, visibilityState: 'visible', focused: false }])
-    await (await load())(unfocused.self)
+    const unfocused = worker([{ url: SCOPE, visibilityState: 'visible', focused: false }])
+    await startWorker(unfocused)
     await dispatchPush(unfocused, { sessionId: 'session-1', title: 'Title', body: 'Body' })
     expect(unfocused.showNotification).toHaveBeenCalledOnce()
 
-    const unknownFlags = worker([{ url: `${SCOPE}`, focused: true }])
-    await (await load())(unknownFlags.self)
+    const unknownFlags = worker([{ url: SCOPE, focused: true }])
+    await startWorker(unknownFlags)
     await dispatchPush(unknownFlags, { sessionId: 'session-1', title: 'Title', body: 'Body' })
     expect(unknownFlags.showNotification).toHaveBeenCalledOnce()
   })
@@ -126,7 +131,7 @@ describe('service worker push handler', () => {
       sessionId: 'session-1',
       visible: true,
     })])
-    await (await load())(fake.self)
+    await startWorker(fake)
     await dispatchPush(fake, { sessionId: 'session-1', title: 'Title', body: 'Body' })
     expect(fake.showNotification).not.toHaveBeenCalled()
   })
@@ -137,7 +142,7 @@ describe('service worker push handler', () => {
       sessionId: 'session-1',
       visible: false,
     })])
-    await (await load())(other.self)
+    await startWorker(other)
     await dispatchPush(other, { sessionId: 'session-1', title: 'Title', body: 'Body' })
     expect(other.showNotification).toHaveBeenCalledOnce()
 
@@ -146,7 +151,7 @@ describe('service worker push handler', () => {
       sessionId: 'session-1',
       visible: 'yes',
     })])
-    await (await load())(malformed.self)
+    await startWorker(malformed)
     await dispatchPush(malformed, { sessionId: 'session-1', title: 'Title', body: 'Body' })
     expect(malformed.showNotification).toHaveBeenCalledOnce()
   })
@@ -154,12 +159,12 @@ describe('service worker push handler', () => {
   it('shows after the visibility query times out without a response', async () => {
     vi.useFakeTimers()
     const fake = worker([{
-      url: `${SCOPE}`,
+      url: SCOPE,
       visibilityState: 'visible',
       focused: true,
       postMessage: vi.fn(),
     }])
-    await (await load())(fake.self)
+    await startWorker(fake)
     const handler = fake.listeners.get('push')
     if (handler === undefined) throw new Error('push handler missing')
     let settled: Promise<unknown> | undefined
@@ -174,7 +179,7 @@ describe('service worker push handler', () => {
 
   it('ignores malformed push payloads without throwing or notifying', async () => {
     const fake = worker()
-    await (await load())(fake.self)
+    await startWorker(fake)
     for (const payload of [undefined, null, [], 'text', {}, { sessionId: '' }, { sessionId: 7 }]) {
       await expect(dispatchPush(fake, payload)).resolves.toBeUndefined()
     }
@@ -192,8 +197,8 @@ describe('service worker push handler', () => {
   it('keeps notificationclick routing for push notifications', async () => {
     const postMessage = vi.fn()
     const focus = vi.fn(async () => {})
-    const fake = worker([{ url: `${SCOPE}`, visibilityState: 'visible', focused: true, postMessage, focus }])
-    await (await load())(fake.self)
+    const fake = worker([{ url: SCOPE, visibilityState: 'visible', focused: true, postMessage, focus }])
+    await startWorker(fake)
     const close = vi.fn()
     let settled: Promise<unknown> | undefined
     fake.listeners.get('notificationclick')?.({
@@ -208,8 +213,8 @@ describe('service worker push handler', () => {
 
   it('re-subscribes with the old options and asks open pages to resync on a null replacement subscription', async () => {
     const postMessage = vi.fn()
-    const fake = worker([{ url: `${SCOPE}`, visibilityState: 'hidden', postMessage }])
-    await (await load())(fake.self)
+    const fake = worker([{ url: SCOPE, visibilityState: 'hidden', postMessage }])
+    await startWorker(fake)
     const options = { userVisibleOnly: true, applicationServerKey: new Uint8Array([1, 2, 3]).buffer }
     let settled: Promise<unknown> | undefined
     fake.listeners.get('pushsubscriptionchange')?.({
@@ -224,8 +229,8 @@ describe('service worker push handler', () => {
 
   it('does not resubscribe when the old options expose a null application server key', async () => {
     const postMessage = vi.fn()
-    const fake = worker([{ url: `${SCOPE}`, visibilityState: 'hidden', postMessage }])
-    await (await load())(fake.self)
+    const fake = worker([{ url: SCOPE, visibilityState: 'hidden', postMessage }])
+    await startWorker(fake)
     let settled: Promise<unknown> | undefined
     fake.listeners.get('pushsubscriptionchange')?.({
       oldSubscription: { options: { userVisibleOnly: true, applicationServerKey: null } },

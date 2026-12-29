@@ -26,7 +26,7 @@ async function boot(root: string, endpoint = 'https://example.test/config') {
   const changed = vi.fn<(change: StorageDomain.DomainChanged) => void>()
   ctx.on('domain/changed', changed)
   ctx.baseUrl = pathToFileURL(root).href + '/'
-  await ctx.plugin(Loader)
+  await ctx.use(Loader)
   Object.assign(ctx.loader.builtins, { include: Include, storage: Storage, json: StorageJson, domain: StorageDomain, config: RemoteConfig })
   const shipped = load(await readFile(new URL('../../../../apps/desktop-host/cordis.patch.yml', import.meta.url), 'utf8')) as {
     insert: { id: string; disabled: boolean }[]

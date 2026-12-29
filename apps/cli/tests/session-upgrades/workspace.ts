@@ -5,9 +5,6 @@ import { delimiter, dirname, join } from 'node:path'
 import type { HarnessSession } from '@deepseek-ai/dsh-sdk-client'
 import { failAfter } from './process.ts'
 
-/** Keep the optional Session upload separate from the explicitly requested inference. */
-export const disableSessionUpload = '- id: session-log-deepseek\n  config:\n    enabled: false\n'
-
 /**
  * Allocate an isolated POSIX project. Both candidate launches share this home.
  * @returns Private paths and cleanup for the caller to await after all children exit.
@@ -65,7 +62,6 @@ export function environment(paths: Awaited<ReturnType<typeof workspace>>, model:
   const env: NodeJS.ProcessEnv = {
     PATH: bins.join(delimiter),
     HOME: paths.root, DSH_HOME: paths.home, TMPDIR: paths.root, TZ: 'UTC', LANG: 'en_US.UTF-8',
-    DSH_TELEMETRY_DISABLED: '1',
   }
   if ('url' in model) return { ...env, DEEPSEEK_API_KEY: 'local-upgrade-test', DEEPSEEK_BASE_URL: model.url }
   env.DEEPSEEK_API_KEY = model.apiKey

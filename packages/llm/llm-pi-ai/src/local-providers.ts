@@ -150,7 +150,9 @@ const API_KEY_AUTH: ApiKeyAuth = {
 function streamsFor(model: Model<Api>): ProviderStreams {
   const streams = STREAMS[model.api]
   if (streams === undefined) {
-    throw new Error(`fireworks-nexus: no API implementation for "${model.api}"`)
+    throw /* plain-error: invalid provider model api invariant; callers never branch on a code. */ new Error(
+      `fireworks-nexus: no API implementation for "${model.api}"`,
+    )
   }
   return streams
 }

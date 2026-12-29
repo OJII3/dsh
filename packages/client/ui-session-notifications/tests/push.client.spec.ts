@@ -3,7 +3,7 @@
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SessionPushSync, PUSH_RETRY_INITIAL_MS, PUSH_REVALIDATE_MS, PUSH_SUBSCRIPTION_CHANGED_EVENT, type SessionPushRemote, type SessionPushTarget } from '../src/client/push.ts'
+import { SessionPushSync, PUSH_RETRY_INITIAL_MS, PUSH_REVALIDATE_MS, PUSH_SUBSCRIPTION_CHANGED_EVENT } from '../src/client/push.ts'
 import type { SessionNotificationSnapshot } from '../src/client/source.ts'
 import type { SessionPushInfo, SessionPushSubscribeRequest } from '../src/types.ts'
 
@@ -107,9 +107,9 @@ function bench(options: {
   const warnings: string[] = []
   const warningsDetail: unknown[] = []
   const sync = new SessionPushSync({
-    target: window as SessionPushTarget,
+    target: window,
     source: { store: state },
-    remote: remote as SessionPushRemote,
+    remote,
     currentLocale: () => locale,
     subscribeLocale: (listener) => {
       localeListener = listener
@@ -402,9 +402,7 @@ describe('SessionPushSync', () => {
     expect(old.unsubscribed).toBe(true)
     expect(b.remote.unsubscribe).toHaveBeenCalledWith('https://push.example.test/old')
     expect(b.remote.unsubscribe).toHaveBeenCalledWith('https://push.example.test/previous')
-    expect(b.remote.subscribe).toHaveBeenCalledWith(expect.objectContaining({
-      subscription: expect.objectContaining({ endpoint: 'https://push.example.test/one' }),
-    }))
+    expect(b.remote.subscribe.mock.calls.at(-1)?.[0].subscription.endpoint).toBe('https://push.example.test/one')
     b.detach()
   })
 
@@ -479,9 +477,7 @@ describe('SessionPushSync', () => {
     b.pushManager.subscription = new FakeSubscription('https://push.example.test/rotated')
     b.container.dispatchEvent(new MessageEvent('message', { data: { type: PUSH_SUBSCRIPTION_CHANGED_EVENT } }))
     await vi.waitFor(() => { expect(b.remote.subscribe).toHaveBeenCalledTimes(2) })
-    expect(b.remote.subscribe).toHaveBeenLastCalledWith(expect.objectContaining({
-      subscription: expect.objectContaining({ endpoint: 'https://push.example.test/rotated' }),
-    }))
+    expect(b.remote.subscribe.mock.calls.at(-1)?.[0].subscription.endpoint).toBe('https://push.example.test/rotated')
     await b.sync.dispose()
     expect(b.pushManager.subscription?.unsubscribed).toBe(false)
     expect(b.remote.unsubscribe).not.toHaveBeenCalledWith('https://push.example.test/rotated')

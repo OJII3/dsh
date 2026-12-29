@@ -243,6 +243,11 @@ export async function startWithWorkspaceGrouping(page: Page): Promise<void> {
   await page.addInitScript(() => {
     try {
       if (localStorage.getItem('dsh.workspace.view.v5') !== null) return
+    } catch (_storageUnavailable) {
+      // Documents without storage access have no drawer view to seed.
+      return
+    }
+    try {
       localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
         groupBy: 'workspace',
         orderBy: 'updated',

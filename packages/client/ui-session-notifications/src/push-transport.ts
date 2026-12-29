@@ -62,7 +62,7 @@ export function createWebPushTransport(): PushTransport {
       )
       const headers = new Headers()
       for (const [name, value] of Object.entries(request.headers)) {
-        if (value !== undefined) headers.set(name, value)
+        headers.set(name, value)
       }
       let response: Response
       try {

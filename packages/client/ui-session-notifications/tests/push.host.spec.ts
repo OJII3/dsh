@@ -576,7 +576,7 @@ describe('SessionPushService', () => {
         super(inner, cfg, transport)
       }
     }
-    await ctx.plugin(TestService, config)
+    await ctx.use(TestService, config)
     return { ctx, dir, transport, service: ctx.sessionPush }
   }
 
@@ -627,15 +627,15 @@ describe('SessionPushService', () => {
   it('validates configuration pairs and survives corrupt key files as unavailable', async () => {
     const dir = await tempDir()
     const ctx = setupContext()
-    await expect(ctx.plugin(SessionPushService, { storageDir: dir, publicKey: validVapid().publicKey }))
+    await expect(ctx.use(SessionPushService, { storageDir: dir, publicKey: validVapid().publicKey }))
       .rejects.toBeInstanceOf(SessionPushError)
     const badSubject = setupContext()
-    await expect(badSubject.plugin(SessionPushService, { storageDir: dir, subject: 'http://example.com' }))
+    await expect(badSubject.use(SessionPushService, { storageDir: dir, subject: 'http://example.com' }))
       .rejects.toMatchObject({ code: 'CONFIG_INVALID' })
     await writeFile(join(dir, 'vapid.json'), '{not json')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const corrupt = setupContext()
-    await corrupt.plugin(SessionPushService, { storageDir: dir, subject: 'mailto:user@example.com' })
+    await corrupt.use(SessionPushService, { storageDir: dir, subject: 'mailto:user@example.com' })
     expect(await corrupt.sessionPush.info()).toEqual({ enabled: false, publicKey: null, reason: 'unavailable' })
     warn.mockRestore()
   })

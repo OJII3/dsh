@@ -38,7 +38,10 @@ export type SessionPushRemote = TypertClientRemote['sessionPush']
 /** Browser and locale access required by {@link SessionPushSync}. */
 export interface SessionPushTarget {
   readonly document: Document
-  readonly navigator: Navigator & { readonly standalone?: boolean }
+  readonly navigator: Omit<Navigator, 'serviceWorker'> & {
+    readonly serviceWorker?: ServiceWorkerContainer
+    readonly standalone?: boolean
+  }
   readonly localStorage?: Storage
   readonly PushManager?: typeof PushManager
   readonly isSecureContext?: boolean
@@ -167,8 +170,8 @@ function installHintOf(target: SessionPushTarget): boolean {
 }
 
 function applicationServerKeyOf(subscription: PushSubscription): string | undefined {
-  const key = subscription.options?.applicationServerKey
-  if (key === null || key === undefined) return undefined
+  const key = subscription.options.applicationServerKey
+  if (key === null) return undefined
   return base64UrlEncode(new Uint8Array(key))
 }
 
@@ -191,7 +194,9 @@ function subscriptionInputOf(subscription: PushSubscription): PushSubscriptionIn
   }
 }
 
-async function registrationOf(target: SessionPushTarget): Promise<ServiceWorkerRegistration | undefined> {
+type PushRegistration = Omit<ServiceWorkerRegistration, 'pushManager'> & { readonly pushManager?: PushManager }
+
+async function registrationOf(target: SessionPushTarget): Promise<PushRegistration | undefined> {
   const container = target.navigator.serviceWorker
   if (container === undefined) return undefined
   const existing = await container.getRegistration()
@@ -242,7 +247,7 @@ export class SessionPushSync {
     const stopSource = this.options.source.store.subscribe(() => { void this.requestReconcile() })
     const stopLocale = this.options.subscribeLocale(() => { void this.syncLocale() })
     const container = this.options.target.navigator.serviceWorker
-    const onMessage = (event: MessageEvent): void => {
+    const onMessage = (event: MessageEvent<unknown>): void => {
       if (typeof event.data === 'object' && event.data !== null && 'type' in event.data && event.data.type === PUSH_SUBSCRIPTION_CHANGED_EVENT) {
         void this.requestReconcile()
       }
@@ -406,7 +411,7 @@ export class SessionPushSync {
       this.transientFailure('host', 'The Host push service is temporarily unavailable', wasActive)
       return
     }
-    let registration: ServiceWorkerRegistration | undefined
+    let registration: PushRegistration | undefined
     try {
       registration = await registrationOf(this.options.target)
     } catch (error: unknown) {
@@ -515,7 +520,7 @@ export class SessionPushSync {
     if (this.supported) {
       try {
         const registration = await registrationOf(this.options.target)
-        const current = await registration?.pushManager.getSubscription()
+        const current = await registration?.pushManager?.getSubscription()
         if (current !== null && current !== undefined) {
           endpoints.add(current.endpoint)
           subscription = current

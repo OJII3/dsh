@@ -39,7 +39,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 export const NS = 'settings.modelsSignIn'
 
 /** Required services (cordis fiber inject). */
-export const inject = ['slots', 'locale', 'remote', 'remote.modelSignIn']
+export const inject = ['slots', 'locale', 'remote', 'remote:modelSignIn']
 
 /** Unwrap one Remote answer, so the section handles values and failures uniformly. */
 async function settle<T>(answer: Promise<RemoteResult<T>>): Promise<T> {

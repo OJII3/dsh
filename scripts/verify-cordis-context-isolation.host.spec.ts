@@ -287,7 +287,7 @@ describe('discovery guards', () => {
     expect([...modules.keys()]).toEqual(expect.arrayContaining([
       'packages/core/session/src/types.ts',
       'packages/typert/protocol/src/types.ts',
-      'packages/client/product-analytics/src/events.ts',
+      'packages/experimental/liveshare/src/share-api-types.ts',
     ]))
   })
 })

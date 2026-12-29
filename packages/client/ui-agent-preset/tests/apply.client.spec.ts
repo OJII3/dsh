@@ -354,6 +354,45 @@ async function settingsWithoutChip(initialPreset: string, settingsRosterGate?: P
   return { ...b, bindingOwner, feature, section, sessions }
 }
 
+const PRESET_ROSTER: AgentPresetRow[] = [
+  { id: 'standard', isDefault: true }, { id: 'chat', isDefault: false },
+  { id: 'ptc', isDefault: false },
+  { id: 'private-id', name: 'Private name', isDefault: false },
+]
+
+/**
+ * Mount the picker with a bound Session double. Without `bound` the chip is
+ * the unbound new-session seat; otherwise it binds Session `blank`, which is
+ * the main view's current Session unless `current` is false.
+ */
+async function presetBench(
+  options: Parameters<typeof bench>[0] = {},
+  bound?: { preset?: string; blank: boolean; current?: boolean },
+) {
+  const b = await bench({ presets: PRESET_ROSTER, ...options })
+  declareRoot(b.slots)
+  declareConversation(b.slots)
+  b.ctx.provide('conversation', {} as never)
+  const state: {
+    current?: string
+    byId: Record<string, { id: string; blank: boolean; projectionValues?: { agentPreset?: string | null } }>
+  } = { byId: {} }
+  if (bound !== undefined) {
+    if (bound.current !== false) state.current = 'blank'
+    const projectionValues = bound.preset === undefined ? {} : { agentPreset: bound.preset }
+    state.byId.blank = { id: 'blank', blank: bound.blank, projectionValues }
+  }
+  const sessions = sessionsDouble(b.ctx, state)
+  b.ctx.provide('sessions', sessions as never)
+  b.ctx.provide('uiWorkspace', uiWorkspaceDouble() as never)
+  await b.ctx.use({ inject: [...inject], apply }).await()
+  const seat = (b.slots.entries('conversation.hero.agentPreset')[0]!.inject as
+    (sessionId?: SessionId) => AgentPresetSeatInjected & Record<string, unknown>)(
+    bound === undefined ? undefined : brandString<SessionId>('blank'))
+  await seat.load()
+  return { ...b, seat, sessions }
+}
+
 describe('ui-agent-preset apply', () => {
   const settingsActions = [
     { action: 'makeDefault', initial: 'standard', selected: 'minimal', run: (section: AgentPresetSectionInjected) => section.makeDefault('minimal') },
@@ -496,7 +535,7 @@ describe('ui-agent-preset apply', () => {
     { preset: 'chat', blank: true, expected: ['select:ptc'] },
     { preset: 'chat', blank: false, expected: [] },
   ])('only moves a blank Chat task when hiding Chat ($preset, blank: $blank)', async ({ preset, blank, expected }) => {
-    const b = await analyticsBench({ presets: [
+    const b = await presetBench({ presets: [
       { id: 'ptc', isDefault: true }, { id: 'chat', isDefault: false },
     ] }, { preset, blank })
     try {
@@ -508,12 +547,11 @@ describe('ui-agent-preset apply', () => {
       await section.setChat(true)
       await vi.waitFor(() => { expect(b.seat.hooks.agentPresetSeat.getSnapshot().options).toEqual([{ id: 'ptc' }, { id: 'chat' }]) })
       expect(b.calls.filter(call => call.startsWith('select:'))).toEqual(expected)
-      expect(b.track).not.toHaveBeenCalled()
     } finally { await b.ctx.fiber.dispose() }
   })
 
   it('clears staged Chat when the switch is turned off', async () => {
-    const b = await analyticsBench()
+    const b = await presetBench()
     try {
       const section = (b.slots.entries('settings.section')[0]!.inject as
         () => AgentPresetSectionInjected & Record<string, unknown>)()
@@ -567,7 +605,7 @@ describe('ui-agent-preset apply', () => {
 
   it('reads the roster again when the initial settings revision arrives after the section opened', async () => {
     const describeGate = Promise.withResolvers<undefined>()
-    const b = await analyticsBench({ describeGate: describeGate.promise, legacyEnabled: false })
+    const b = await presetBench({ describeGate: describeGate.promise, legacyEnabled: false })
     try {
       const section = (b.slots.entries('settings.section')[0]!.inject as
         () => AgentPresetSectionInjected & Record<string, unknown>)()
@@ -805,7 +843,7 @@ describe('ui-agent-preset apply', () => {
     { preset: 'chat', blank: true, expected: [] },
     { preset: 'standard', blank: false, expected: [] },
   ])('disabling Legacy only switches a blank Legacy task ($preset, blank: $blank)', async ({ preset, blank, expected }) => {
-    const b = await analyticsBench({ legacyEnabled: true }, { preset, blank })
+    const b = await presetBench({ legacyEnabled: true }, { preset, blank })
     try {
       const section = (b.slots.entries('settings.section')[0]!.inject as
         () => AgentPresetSectionInjected & Record<string, unknown>)()
@@ -819,7 +857,6 @@ describe('ui-agent-preset apply', () => {
       expect(section.hooks.agentPresetSection.getSnapshot().legacyEnabled).toBe(true)
       expect(section.hooks.agentPresetSection.getSnapshot().rows.find(row => row.isDefault)?.id).toBe('ptc')
       expect(b.calls.filter(call => call.startsWith('select:'))).toEqual(expected)
-      expect(b.track).not.toHaveBeenCalled()
     } finally { await b.ctx.fiber.dispose() }
   })
 
@@ -828,7 +865,7 @@ describe('ui-agent-preset apply', () => {
     { preset: 'standard', expected: [] },
     { preset: 'cordis', expected: [] },
   ])('respects a custom Legacy id without replacing a normal $preset override', async ({ preset, expected }) => {
-    const b = await analyticsBench({
+    const b = await presetBench({
       legacyEnabled: true, legacyIds: ['classic'], presets: [
         { id: 'classic', name: 'Classic', isDefault: true }, { id: 'standard', name: 'My mode', isDefault: false },
         { id: 'cordis', name: 'Own mode', isDefault: false }, { id: 'ptc', isDefault: false },
@@ -1017,7 +1054,7 @@ describe('ui-agent-preset apply', () => {
   })
 
   it.each(['ptc', 'chat', 'mine'])('keeps the staged %s choice when Coding Tools change', async (preset) => {
-    const b = await analyticsBench({ presets: [
+    const b = await presetBench({ presets: [
       { id: 'chat', isDefault: false }, { id: 'ptc', isDefault: true }, { id: 'mine', name: 'Mine', isDefault: false },
     ] })
     try {

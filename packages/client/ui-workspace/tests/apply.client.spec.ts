@@ -1394,7 +1394,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([quietSummary('old', 8)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
     const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
     await vi.waitFor(() => {
       expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'archived', sessionId: 'old' })
@@ -1408,7 +1408,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([quietSummary('old', 8)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 0 })).await()
+    await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 0 })).await()
     await settled()
     expect(b.archiveSession).not.toHaveBeenCalled()
   })
@@ -1422,7 +1422,7 @@ describe('automatic archiving', () => {
       b.setSessions(sessionState([summary('waiting', now - 7 * DAY_MS + 60_000)]))
       b.setWorkspaces(workspaceState([workspace('alpha', ['waiting'])]))
       declare(b.slots, 'shell.overlay')
-      await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+      await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
       expect(b.archiveSession).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(b.archiveSession).toHaveBeenCalledExactlyOnceWith('waiting', {})
@@ -1442,7 +1442,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([quietSummary('old', 8)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
     expect(b.archiveSession).toHaveBeenCalledTimes(1)
     b.status.table.set(new Map([[sid('other'), {
       running: false, pendingInteraction: undefined, completionUnread: false, completionFailed: false,
@@ -1470,7 +1470,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([quietSummary('old', 8)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       await settled()
@@ -1499,7 +1499,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([summary('old', oldUpdatedAt)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])], [sid('old')]))
     declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
     const archive = faceOf(entry(b.slots, ROW_ACTION, 'archive')) as ArchiveSessionInjected
     const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
     const view = viewInstance(b.slots)
@@ -1534,7 +1534,7 @@ describe('automatic archiving', () => {
     declare(b.slots, 'shell.overlay')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+      await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
       await settled()
       expect(b.archiveSession).not.toHaveBeenCalled()
       expect(warn).not.toHaveBeenCalled()
@@ -1561,7 +1561,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([quietSummary('old', 8)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
     const archive = faceOf(entry(b.slots, ROW_ACTION, 'archive')) as ArchiveSessionInjected
     const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
     expect(b.archiveSession).toHaveBeenCalledTimes(1)
@@ -1588,7 +1588,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([summary('old', now - 6 * DAY_MS)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
-    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
+    await b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 })).await()
     expect(b.archiveSession).not.toHaveBeenCalled()
     const archive = faceOf(entry(b.slots, ROW_ACTION, 'archive')) as ArchiveSessionInjected
     const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
@@ -1617,7 +1617,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([quietSummary('old', 8)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'shell.overlay')
-    const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 }))
+    const fiber = b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 }))
     await fiber.await()
     const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -1643,7 +1643,7 @@ describe('automatic archiving', () => {
     b.setSessions(sessionState([quietSummary('old', 8)]))
     b.setWorkspaces(workspaceState([workspace('alpha', ['old'])]))
     declare(b.slots, 'shell.overlay')
-    const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 }))
+    const fiber = b.ctx.use({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10, archiveAfterDays: 7 }))
     await fiber.await()
     const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})

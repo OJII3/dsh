@@ -131,15 +131,9 @@ const GENERIC_SKIPS: readonly GenericSkip[] = [
   { file: 'packages/bundle/sdk-preset/README.zh.md', upstream: ['cordis'] },
   { file: 'packages/bundle/web-app/README.md', upstream: ['cordis'] },
   { file: 'packages/bundle/web-app/README.zh.md', upstream: ['cordis'] },
-  { file: 'packages/client/ui-agent-preset/README.md', upstream: ['cordis'] },
-  { file: 'packages/client/ui-agent-preset/README.zh.md', upstream: ['cordis'] },
-  { file: 'packages/client/ui-agent-preset/src/client/analytics.ts', upstream: ['cordis'] },
-  { file: 'packages/client/ui-agent-preset/tests/analytics.client.spec.ts', upstream: ['cordis'] },
   { file: 'packages/client/ui-agent-preset/tests/apply.client.spec.ts', upstream: ['cordis'] },
   { file: 'packages/client/ui-agent-preset/tests/components.client.spec.tsx', upstream: ['cordis'] },
   { file: 'packages/client/ui-agent-preset/tests/settings-store.client.spec.ts', upstream: ['cordis'] },
-  { file: 'packages/client/ui-conversation/src/client/input/submission-analytics.ts', upstream: ['cordis'] },
-  { file: 'packages/client/ui-conversation/tests/service-orchestration.client.spec.ts', upstream: ['cordis'] },
   { file: 'packages/preset/agent-preset-registry/README.md', upstream: ['cordis'] },
   { file: 'packages/preset/agent-preset-registry/README.zh.md', upstream: ['cordis'] },
   { file: 'packages/preset/agent-preset-registry/src/index.ts', upstream: ['cordis'] },
@@ -185,6 +179,20 @@ const GENERIC_SKIPS: readonly GenericSkip[] = [
   { file: 'packages/extensions/ui-cordis/src/client/CordisPreparingRow.tsx', upstream: ['cordis'] },
   { file: 'packages/extensions/ui-cordis/src/client/CordisRunRow.tsx', upstream: ['cordis'] },
   { file: 'packages/extensions/ui-cordis/src/client/locales.ts', upstream: ['cordis'] },
+  // Upstream package aliases preserve both the upstream Cordis names and the published names.
+  { file: 'packages/boot/app-boot/tests/cordis-alias-resolution.spec.ts', upstream: ['cordis'] },
+  { file: 'packages/client/web/src/platform.ts', upstream: ['cordis'] },
+  { file: 'packages/client/web/src/seed.ts', upstream: ['cordis'] },
+  { file: 'packages/client/web/tests/seed.client.spec.ts', upstream: ['cordis'], fixture: true },
+  { file: 'packages/typert/generator/src/compiler/analyzer.ts', upstream: ['cordis'] },
+  {
+    file: 'packages/util/official-bundles/src/cordis-aliases.ts',
+    upstream: ['cordis', 'cosmokit', 'schemastery', '@cordisjs/http', '@cordisjs/element', '@cordisjs/fetch-file'],
+  },
+  {
+    file: 'packages/util/official-bundles/tests/cordis-aliases.spec.ts',
+    upstream: ['cordis', '@cordisjs/fetch-file'],
+  },
 ]
 
 /** A string that must appear exactly `count` times once the rescope has run. */
@@ -199,7 +207,7 @@ const POSTCONDITIONS: readonly PostCondition[] = [
   { file: 'vendor/hmr/package.json', text: '"name": "@deepseek-ai/cordis-plugin-hmr"', count: 1 },
   { file: 'scripts/cordis-walk.ts', text: '@deepseek-ai\\/cordis', count: 1 },
   { file: 'scripts/cordis-walk.ts', text: '!== \'@deepseek-ai/cordis\'', count: 1 },
-  { file: 'packages/typert/generator/src/compiler/analyzer.ts', text: '!== \'@deepseek-ai/cordis\'', count: 2 },
+  { file: 'packages/typert/generator/src/compiler/analyzer.ts', text: "new Set(['cordis', '@deepseek-ai/cordis'])", count: 1 },
   { file: 'scripts/check-workspace-constraints.ts', text: '?.[\'@deepseek-ai/cordis\']', count: 2 },
   { file: 'packages/boot/app-boot/tsdown.config.ts', text: '[\'@deepseek-ai/cordis-plugin-include\']', count: 1 },
   { file: 'tsconfig.base.json', text: '"@deepseek-ai/cordis-plugin-loader": ["./vendor/loader/src"]', count: 1 },

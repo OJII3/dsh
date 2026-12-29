@@ -9,7 +9,7 @@ import { BrowserModel } from './browser.ts'
 import { generation, putFiles, readFiles, saveCase, type Files } from './catalog.ts'
 import { startIfScripted, type Request } from './model.ts'
 import { caseId, createProjectCode, profileOf, projectFiles, validateScenario, type Scenario } from './scenarios.ts'
-import { disableSessionUpload, environment, type LiveModel, turn, workspace } from './workspace.ts'
+import { environment, type LiveModel, turn, workspace } from './workspace.ts'
 import { prepareWriter } from './writers.ts'
 import { prepareFixture } from './fixtures.ts'
 
@@ -245,12 +245,12 @@ async function collect(paths: Project, scenario: Scenario): Promise<Files> {
 }
 
 /**
- * Compose scenario settings before the final privacy overlay on every profile.
+ * Compose scenario settings for every profile.
  * @param scenario - recording plan.
  * @returns Ordered overlay contents. Invalid profile combinations fail before installation.
  */
 export function overlays(scenario: Scenario): string[] {
-  const { profile, preset, patch, live } = scenario
+  const { profile, preset, patch } = scenario
   validateScenario(scenario)
   const result: string[] = []
   if (preset) {
@@ -258,7 +258,6 @@ export function overlays(scenario: Scenario): string[] {
     result.push(JSON.stringify([{ id, config: { default: preset } }]))
   }
   if (patch) result.push(patch)
-  if (live) result.push(disableSessionUpload)
   return result
 }
 

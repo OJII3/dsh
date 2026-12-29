@@ -23,8 +23,8 @@ async function bench(): Promise<Context> {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-model-signin-'))
   dirs.push(dir)
   const ctx = new Context()
-  await ctx.plugin(LocalCredentialProvider, { path: join(dir, '.credentials.yaml'), watch: false })
-  await ctx.plugin(AuthorizationService)
+  await ctx.use(LocalCredentialProvider, { path: join(dir, '.credentials.yaml'), watch: false })
+  await ctx.use(AuthorizationService)
   ctx.authorization.registerFlow({
     key: KEY,
     label: 'OpenAI (ChatGPT subscription)',
@@ -35,7 +35,7 @@ async function bench(): Promise<Context> {
       await session.commit({ kind: 'grant', payload: { token: pasted } })
     },
   })
-  await ctx.plugin(ModelSignIn)
+  await ctx.use(ModelSignIn)
   return ctx
 }
 

@@ -33,7 +33,7 @@ async function boot(storageDir: string): Promise<Context> {
   ].join('\n'))
   const ctx = context = new Context()
   ctx.baseUrl = pathToFileURL(root).href + '/'
-  await ctx.plugin(Loader)
+  await ctx.use(Loader)
   ctx.loader.builtins.include = Include
   ctx.loader.internal = {
     version: 'v2',
