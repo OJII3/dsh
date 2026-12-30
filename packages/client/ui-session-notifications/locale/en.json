@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Session notifications",
-    "description": "Sends browser notifications while the page is open and Web Push notifications to background or closed browsers while the Host is running."
-  }
-}
