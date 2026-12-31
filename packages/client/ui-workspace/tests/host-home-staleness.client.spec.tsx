@@ -21,12 +21,7 @@ import { SECTION_HOOK_CONTEXT, SECTION_INJECT } from './section-scroller.client.
 usePinnedBrowserLanguages('zh-CN')
 
 afterEach(cleanup)
-beforeEach(() => {
-  localStorage.clear()
-  localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
-    groupBy: 'workspace', orderBy: 'updated', groupExpansion: {}, sessionOrderByAccount: {}, flatDefaultApplied: true,
-  }))
-})
+beforeEach(() => { localStorage.clear() })
 
 /** Test-owned sidebar shell role: declares and renders the browsing region. */
 type FrameProps = PropsRenderSlots<'sidebar.workspaces'>

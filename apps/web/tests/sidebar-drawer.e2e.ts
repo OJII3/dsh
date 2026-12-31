@@ -5,7 +5,6 @@ import type { Locator } from 'playwright'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { compareOrRefreshGolden, launchWebScaffold, seedSession, watchConsole, webSnapshotMode } from './scaffold.ts'
-import { startWithWorkspaceGrouping } from './support.ts'
 
 /** A returning rail uses its compact layout without wide-content or icon-entry animations. */
 async function assertCompactRail(sidebar: Locator): Promise<void> {
@@ -30,7 +29,6 @@ it.each(['light', 'dark'] as const)('keeps the macOS drawer opaque and excludes 
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 520, height: 680 }, colorScheme, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       await page.goto(scaffold.authenticatedUrl)
       const opener = page.getByRole('button', { name: 'Open sidebar', exact: true })
       await opener.waitFor()
@@ -90,7 +88,6 @@ it('hides a collapsed rail immediately when it becomes a drawer', async () => {
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 768, height: 844 }, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       await page.goto(scaffold.authenticatedUrl)
       await page.getByRole('button', { name: 'Open sidebar', exact: true }).waitFor()
       const sidebar = page.locator('[data-slot="sidebar"]')
@@ -145,7 +142,6 @@ it('retains the closing slide when an expanded sidebar becomes a collapsed drawe
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 1024, height: 844 }, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       await page.goto(scaffold.authenticatedUrl)
       await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).waitFor()
       const sidebarColumn = page.locator('[data-slot="sidebar"]').locator('..')
@@ -253,7 +249,6 @@ it('overlays the conversation and closes after navigation without losing its sid
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       const console = watchConsole(page)
       await page.goto(scaffold.authenticatedUrl)
       const opener = page.getByRole('button', { name: 'Open sidebar', exact: true })
@@ -573,7 +568,6 @@ it('overlays the conversation and closes after navigation without losing its sid
       }
 
       const pointerPage = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' })
-      await startWithWorkspaceGrouping(pointerPage)
       try {
         await pointerPage.goto(scaffold.authenticatedUrl)
         await pointerPage.getByRole('button', { name: 'Open sidebar', exact: true }).click()
@@ -677,7 +671,6 @@ it('dismisses retained sidebar menus at the drawer breakpoint and preserves thei
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 1024, height: 844 }, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       await page.goto(scaffold.authenticatedUrl)
       const row = page.locator(`[data-row-key="session:${sessionId}"]`)
       await row.waitFor()
@@ -718,7 +711,6 @@ it('keeps drawer shortcuts and hit targets above fullscreen and floating right p
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 844 }, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       await page.addInitScript(() => { Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }) })
       await page.goto(scaffold.authenticatedUrl)
       const row = page.getByRole('treeitem').filter({ has: page.getByText('Drawer overlay checks', { exact: true }) })
@@ -802,7 +794,6 @@ it('shows a fixed footer-action popover past the sidebar column and the open dra
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 1024, height: 844 }, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       const console = watchConsole(page)
       await page.goto(scaffold.authenticatedUrl)
       await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).waitFor()

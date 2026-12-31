@@ -189,11 +189,10 @@ export function pinHostClock(): MockInstance<typeof Date.now> {
  * override is installed for every later document and on the current one, and
  * stays until the page closes.
  * @param page - page whose calendar is pinned.
- * @param fixedTime - calendar instant to pin, defaulting to the shared fixture day.
  */
-export async function pinBrowserClock(page: Page, fixedTime = WEB_FIXTURE_TIME): Promise<void> {
+export async function pinBrowserClock(page: Page): Promise<void> {
   // The worker's `new Date()` keeps the real clock even when `Date.now` is pinned.
-  const offset = fixedTime - new Date().getTime()
+  const offset = WEB_FIXTURE_TIME - new Date().getTime()
   const install = (offset: number): void => {
     const NativeDate = Date
     const now = (): number => NativeDate.now() + offset
@@ -218,47 +217,18 @@ export async function pinBrowserClock(page: Page, fixedTime = WEB_FIXTURE_TIME):
  * {@link startWithComposerPresetNoticeDismissed | with the composer preset notice dismissed}.
  * @param browser - Playwright browser owning the page.
  * @param height - Viewport height; width is fixed to the lane baseline.
- * @param options - `composerPresetNotice: 'pending'` leaves that notice for a scenario about it;
- * `seedWorkspaceGrouping: false` leaves the view state to the scenario.
+ * @param options - `composerPresetNotice: 'pending'` leaves that notice for a scenario about it.
  * @returns the initialized page.
  */
 export async function newEnglishPage(
   browser: Browser,
   height = 1000,
-  options: { readonly composerPresetNotice?: 'pending'; readonly seedWorkspaceGrouping?: boolean } = {},
+  options: { readonly composerPresetNotice?: 'pending' } = {},
 ): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1680, height }, locale: 'en-US', timezoneId: 'Asia/Shanghai' })
   await startWithSessionPanelHidden(page)
   if (options.composerPresetNotice !== 'pending') await startWithComposerPresetNoticeDismissed(page)
-  if (options.seedWorkspaceGrouping !== false) await startWithWorkspaceGrouping(page)
   return page
-}
-
-/**
- * Start a raw scenario page in Workspace grouping for a scenario that browses
- * Workspace groups. Scenarios covering the flat default omit this helper.
- * @param page - a page that has not navigated yet.
- */
-export async function startWithWorkspaceGrouping(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    try {
-      if (localStorage.getItem('dsh.workspace.view.v5') !== null) return
-    } catch (_storageUnavailable) {
-      // Documents without storage access have no drawer view to seed.
-      return
-    }
-    try {
-      localStorage.setItem('dsh.workspace.view.v5', JSON.stringify({
-        groupBy: 'workspace',
-        orderBy: 'updated',
-        groupExpansion: {},
-        sessionOrderByAccount: {},
-        flatDefaultApplied: true,
-      }))
-    } catch (_storageUnavailable) {
-      // Documents without storage access have no drawer view to seed.
-    }
-  })
 }
 
 /**

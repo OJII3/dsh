@@ -9,9 +9,4 @@ export interface WorkspaceNavigationConfig {
   searchRetryMs: Volatile<number>
   /** Longest pause in milliseconds between repeated searches while the Host reports an incomplete result. */
   searchRetryMaxMs: Volatile<number>
-  /**
-   * Days since a Session's latest user prompt after which a quiet Session is archived automatically.
-   * Zero disables automatic archiving.
-   */
-  archiveAfterDays: Volatile<number>
 }

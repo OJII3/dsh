@@ -41,7 +41,6 @@ import { EditProjectDialog } from './EditProjectDialog.tsx'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
 import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
-import { autoArchiveEligibleNow, startAutoArchive } from './auto-archive.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
 import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
 import { derive } from './session-actions/derived.ts'
@@ -126,8 +125,6 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
 
 /** Dictionary namespace owned by this plugin. */
 const NS = 'workspace'
-/** Shared empty map for browsers that have not suppressed automatic archiving. */
-const NO_UNARCHIVE_SUPPRESSIONS: Readonly<Record<string, number>> = Object.freeze({})
 
 /**
  * Required services (cordis fiber inject). The target slots are declared by
@@ -251,93 +248,14 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   ctx.on('workspace/archive-followup-settled', (sessionId) => {
     if (archivedSet.getSnapshot().has(sessionId)) notify({ kind: 'archived', sessionId })
   })
-  const archiveNotice = async (
-    sessionId: SessionId,
-    kind: 'archived' | 'stoppedAndArchived',
-    isActive: () => boolean = () => true,
-  ): Promise<void> => {
+  const archiveNotice = async (sessionId: SessionId, kind: 'archived' | 'stoppedAndArchived'): Promise<void> => {
     let message: ArchiveNotice | undefined
     try {
       message = await ctx.waterfall('workspace/archive-notice', sessionId, () => Promise.resolve(undefined))
     } catch (error) {
-      if (isActive()) console.warn('session archive notice unavailable:', error)
+      console.warn('session archive notice unavailable:', error)
     }
-    if (!isActive()) return
     notify({ kind, sessionId, ...message === undefined ? {} : { message: message.text, tone: message.tone } })
-  }
-  // Automatic archiving reuses the plain archive path and its notice; a Host
-  // refusal because work became active is silent and retried on a later change.
-  const autoArchiveAttempts = new Map<SessionId, Promise<boolean>>()
-  const manualArchiveInFlight = new Map<SessionId, number>()
-  const autoArchiveLifetime = new AbortController()
-  const unarchiveSuppressions = derive(
-    viewInstance,
-    snapshot => snapshot.autoArchiveSuppressions ?? NO_UNARCHIVE_SUPPRESSIONS,
-  )
-  const autoArchiveSources = {
-    sessions: sessions.list,
-    workspaces: workspaces.list,
-    status: ctx.uiSession.sessionStatus,
-    archiveAfterDays: config.archiveAfterDays,
-    unarchiveSuppressions,
-    archiveAccess: (sessionId: SessionId) => ctx.remoteAccess.source('session', sessionId, 'workspace/archiveSession'),
-    archiveSession: (sessionId: SessionId): void => { autoArchiveSession(sessionId) },
-  }
-  const markManualArchive = (sessionId: SessionId): void => {
-    manualArchiveInFlight.set(sessionId, (manualArchiveInFlight.get(sessionId) ?? 0) + 1)
-  }
-  const releaseManualArchive = (sessionId: SessionId): void => {
-    const remaining = (manualArchiveInFlight.get(sessionId) ?? 1) - 1
-    if (remaining > 0) manualArchiveInFlight.set(sessionId, remaining)
-    else manualArchiveInFlight.delete(sessionId)
-  }
-  function autoArchiveSession(sessionId: SessionId): void {
-    if (autoArchiveLifetime.signal.aborted || autoArchiveAttempts.has(sessionId)
-      || (manualArchiveInFlight.get(sessionId) ?? 0) > 0) return
-    if (!autoArchiveEligibleNow(sessionId, autoArchiveSources)) return
-    const attempt = (async (): Promise<boolean> => {
-      try {
-        await uiWorkspace.archiveSession(sessionId)
-        if (!autoArchiveLifetime.signal.aborted) {
-          await archiveNotice(sessionId, 'archived', () => !autoArchiveLifetime.signal.aborted)
-        }
-        return true
-      } catch (reason: unknown) {
-        if (!autoArchiveLifetime.signal.aborted && activeSessionRefusal(reason) === undefined) {
-          console.warn('session auto-archive rejected:', reason)
-        }
-        return false
-      } finally {
-        autoArchiveAttempts.delete(sessionId)
-      }
-    })()
-    autoArchiveAttempts.set(sessionId, attempt)
-  }
-  ctx.effect(() => {
-    const stop = startAutoArchive(autoArchiveSources)
-    return () => {
-      autoArchiveLifetime.abort()
-      stop()
-      autoArchiveAttempts.clear()
-      manualArchiveInFlight.clear()
-    }
-  }, 'ui-workspace: automatic archiving')
-  const archiveSessionManually = (sessionId: SessionId): void => {
-    markManualArchive(sessionId)
-    const pendingAuto = autoArchiveAttempts.get(sessionId)
-    void (async () => {
-      if (pendingAuto !== undefined && await pendingAuto) return
-      await uiWorkspace.archiveSession(sessionId)
-      await archiveNotice(sessionId, 'archived')
-    })().catch((reason: unknown) => {
-      const activity = activeSessionRefusal(reason)
-      if (activity === undefined) {
-        console.warn('session archive rejected:', reason)
-        return
-      }
-      const displayTitle = sessions.list.getSnapshot().byId[sessionId]?.displayTitle ?? sessionId
-      archiveRequest.set({ sessionId, displayTitle, activity })
-    }).finally(() => { releaseManualArchive(sessionId) })
   }
   const archiveInjected = (): ArchiveSessionInjected => ({
     hooks: { archived: archivedSet },
@@ -345,7 +263,17 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     // needs no confirmation; the notice offers undo and the archived filter.
     // The Host's refusal for running work is the one case that asks first:
     // the confirmation names that work and offers to stop it.
-    archiveSession: archiveSessionManually,
+    archiveSession: (sessionId) => {
+      uiWorkspace.archiveSession(sessionId).then(() => archiveNotice(sessionId, 'archived')).catch((reason: unknown) => {
+        const activity = activeSessionRefusal(reason)
+        if (activity === undefined) {
+          console.warn('session archive rejected:', reason)
+          return
+        }
+        const displayTitle = sessions.list.getSnapshot().byId[sessionId]?.displayTitle ?? sessionId
+        archiveRequest.set({ sessionId, displayTitle, activity })
+      })
+    },
     unarchiveSession,
   })
   installWorkspaceShortcuts(ctx, uiWorkspace, shortcutControls, archiveInjected().archiveSession,
@@ -354,15 +282,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     hooks: { archiveRequest },
     settleSessionArchive: () => { archiveRequest.set(null) },
     stopAndArchiveSession: async (sessionId) => {
-      markManualArchive(sessionId)
-      try {
-        const pendingAuto = autoArchiveAttempts.get(sessionId)
-        if (pendingAuto !== undefined && await pendingAuto) return
-        await uiWorkspace.archiveSession(sessionId, { stopActivity: true })
-        await archiveNotice(sessionId, 'stoppedAndArchived')
-      } finally {
-        releaseManualArchive(sessionId)
-      }
+      await uiWorkspace.archiveSession(sessionId, { stopActivity: true })
+      await archiveNotice(sessionId, 'stoppedAndArchived')
     },
   })
   const forkInjected = (): ForkSessionInjected => ({

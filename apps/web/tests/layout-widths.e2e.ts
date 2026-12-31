@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 import { chromium, type Page } from 'playwright'
 import { expect, it } from 'vitest'
 import { acknowledgeReloadConnectionLoss, launchWebScaffold, seedSession, watchConsole } from './scaffold.ts'
-import { startWithWorkspaceGrouping } from './support.ts'
 
 const SEED = fileURLToPath(new URL('../../../snapshots/web/seeded-history/session.v3.jsonl', import.meta.url))
 
@@ -51,7 +50,6 @@ it('restores dragged sidebar and right panel widths after a reload', async () =>
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage({ viewport: { width: 1680, height: 900 }, locale: 'en-US' })
-      await startWithWorkspaceGrouping(page)
       const console = watchConsole(page)
       await page.goto(scaffold.authenticatedUrl)
       await openSession(page)

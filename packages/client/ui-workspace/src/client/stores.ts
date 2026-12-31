@@ -28,13 +28,6 @@ type WorkspaceViewState = {
   sessionOrderByAccount: Record<string, string[]>
   /** Archived-row visibility; omitted in pre-filter v5 snapshots and read as 'default'. */
   archivedFilter?: ArchivedFilter
-  /**
-   * Browser-local automatic-archive suppression: each Session id maps to the latest user-prompt
-   * timestamp it had when unarchived in this browser; omitted in older v5 snapshots.
-   */
-  autoArchiveSuppressions?: Record<string, number>
-  /** Whether the one-time flat-default migration ran; omitted in older v5 snapshots. */
-  flatDefaultApplied?: boolean
 }
 
 type SessionOrderSource = {
@@ -80,12 +73,6 @@ type WorkspaceViewActions = {
     source: SessionOrderSource,
   ) => void
   setArchivedFilter: (draft: WorkspaceViewState, filter: ArchivedFilter) => void
-  suppressAutoArchive: (draft: WorkspaceViewState, sessionId: string, updatedAt: number) => void
-  pruneAutoArchiveSuppressions: (
-    draft: WorkspaceViewState,
-    summaries: Readonly<Record<string, { readonly updatedAt: number }>>,
-  ) => void
-  applyFlatDefault: (draft: WorkspaceViewState) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -100,14 +87,13 @@ function copySessionOrders(
  * @returns the store handle (spec + type + identity + factory in one).
  */
 export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState, WorkspaceViewActions> {
-  const handle = defineStore<WorkspaceViewState, WorkspaceViewActions>({
+  return defineStore({
     init: (): WorkspaceViewState => ({
-      groupBy: 'flat',
+      groupBy: 'workspace',
       orderBy: 'updated',
       groupExpansion: {},
       sessionOrderByAccount: {},
       archivedFilter: 'default',
-      flatDefaultApplied: true,
     }),
     persist: 'dsh.workspace.view.v5',
     actions: {
@@ -158,40 +144,8 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
         }
       },
       setArchivedFilter: (d, filter: ArchivedFilter) => { d.archivedFilter = filter },
-      suppressAutoArchive: (d, sessionId, updatedAt) => {
-        d.autoArchiveSuppressions = {
-          ...(d.autoArchiveSuppressions ?? {}),
-          [sessionId]: Math.max(d.autoArchiveSuppressions?.[sessionId] ?? updatedAt, updatedAt),
-        }
-      },
-      pruneAutoArchiveSuppressions: (d, summaries) => {
-        if (d.autoArchiveSuppressions === undefined) return
-        const retained: Record<string, number> = {}
-        let changed = false
-        for (const [sessionId, suppressedAt] of Object.entries(d.autoArchiveSuppressions)) {
-          const updatedAt = summaries[sessionId]?.updatedAt
-          if (updatedAt !== undefined && updatedAt > suppressedAt) {
-            changed = true
-            continue
-          }
-          retained[sessionId] = suppressedAt
-        }
-        if (changed) d.autoArchiveSuppressions = retained
-      },
-      applyFlatDefault: (d) => {
-        d.groupBy = 'flat'
-        d.flatDefaultApplied = true
-      },
     },
   })
-  return {
-    ...handle,
-    create(scopeKey?: string) {
-      const instance = handle.create(scopeKey)
-      if (instance.getSnapshot().flatDefaultApplied !== true) instance.actions.applyFlatDefault()
-      return instance
-    },
-  }
 }
 
 /** The bound write set of one viewing-store instance (what the UiWorkspace service drives). */
