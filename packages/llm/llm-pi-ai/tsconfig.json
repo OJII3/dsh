@@ -15,12 +15,6 @@
       "path": "../../util/brand"
     },
     {
-      "path": "../../util/error"
-    },
-    {
-      "path": "../../util/home-paths"
-    },
-    {
       "path": "../../../vendor/cosmokit"
     },
     {
